@@ -1374,19 +1374,20 @@ esp_err_t handler_ota_health(httpd_req_t *req)
     cJSON_AddNumberToObject(root, "uptime_s", (double)getUptime());
     cJSON_AddNumberToObject(root, "free_heap", (double)esp_get_free_heap_size());
 
-    bool staged = fileExists(FILE_OTA_STAGED_PACKAGE);
+    const bool staged = fileExists(FILE_OTA_STAGED_PACKAGE);
     cJSON_AddBoolToObject(root, "staged_package", staged);
     if (staged) {
         struct stat fileStat;
         if (stat(FILE_OTA_STAGED_PACKAGE, &fileStat) == 0) {
             cJSON_AddNumberToObject(root, "staged_package_size", (double)fileStat.st_size);
         }
-    }
 
-    std::string stagedHtmlVersion;
-    const std::string stagedVersionFile = std::string(DIR_OTA_STAGED_HTML) + "/version.txt";
-    if (readFileToString(stagedVersionFile, stagedHtmlVersion)) {
-        cJSON_AddStringToObject(root, "staged_html_version", stagedHtmlVersion.c_str());
+        // Only read when a package waits: a missing file would log an error per request.
+        std::string stagedHtmlVersion;
+        const std::string stagedVersionFile = std::string(DIR_OTA_STAGED_HTML) + "/version.txt";
+        if (fileExists(stagedVersionFile) && readFileToString(stagedVersionFile, stagedHtmlVersion)) {
+            cJSON_AddStringToObject(root, "staged_html_version", stagedHtmlVersion.c_str());
+        }
     }
 
     char *out = cJSON_PrintUnformatted(root);
