@@ -1357,6 +1357,7 @@ esp_err_t handler_cycle_timing(httpd_req_t *req)
     cJSON_AddNumberToObject(counters, "failed", (double)snapshot.failed);
     cJSON_AddNumberToObject(counters, "over_threshold", (double)snapshot.overThreshold);
     cJSON_AddNumberToObject(counters, "missed_schedule_slots", (double)snapshot.missedSlots);
+    cJSON_AddNumberToObject(counters, "visibility_warnings", (double)snapshot.visibilityWarnings);
     cJSON_AddItemToObject(root, "counters", counters);
 
     cJSON *last = cJSON_CreateObject();

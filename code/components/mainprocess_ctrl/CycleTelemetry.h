@@ -49,6 +49,7 @@ struct CycleTelemetrySnapshot {
     uint32_t failed;
     uint32_t overThreshold;    // cycles above CYCLE_TELEMETRY_THRESHOLD_MS
     uint32_t missedSlots;      // automatic start slots that elapsed without a run
+    uint32_t visibilityWarnings; // analog crops reported without contrast since boot
     int64_t thresholdMs;
     CycleTelemetryLastCycle last;
     uint8_t historyCount;                                  // 0..CYCLE_TELEMETRY_HISTORY
@@ -138,6 +139,13 @@ class CycleTelemetry {
             data.history[CYCLE_TELEMETRY_HISTORY - 1] = {data.last.endUs, data.last.durationMs,
                                                          data.last.captureIntervalMs, accepted};
         }
+        unlock();
+    }
+
+    void countVisibilityWarning()
+    {
+        lock();
+        data.visibilityWarnings++;
         unlock();
     }
 

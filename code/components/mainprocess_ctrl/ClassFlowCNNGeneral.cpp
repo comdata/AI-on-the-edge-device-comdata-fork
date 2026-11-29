@@ -10,6 +10,8 @@
 #include "ClassLogFile.h"
 #include "ClassControlCamera.h"
 #include "CImageMod.h"
+#include "RoiVisibility.h"
+#include "CycleTelemetry.h"
 #include "helper.h"
 
 
@@ -145,6 +147,21 @@ bool ClassFlowCNNGeneral::doExtractRoi(const std::string time)
 
         for (const auto &roi : roiList) {
             CImageMod::crop(*flowImageData->imgProcess, roi->param->x, roi->param->y, roi->param->dx, roi->param->dy, *roi->imageRoi);
+
+            // Analog dials: report a crop without contrast (covered lens, fog, glare).
+            // Reporting only, the reading itself is not changed.
+            if (!sectionDigitPtr) {
+                const size_t pixelCount = (size_t)roi->imageRoi->getWidth() * roi->imageRoi->getHeight();
+                const RoiVisibility visibility = evaluateRoiVisibility(
+                    roi->imageRoi->getImgData(), pixelCount, roi->imageRoi->getChannels());
+                if (visibility.status != ROI_VISIBLE_OK) {
+                    LogFile.writeToFile(ESP_LOG_WARN, TAG,
+                                        "ROI " + roi->param->roiName + ": " + std::string(roiVisibilityName(visibility.status)) +
+                                            " (mean " + to_stringWithPrecision(visibility.mean, 1) + ", spread " +
+                                            to_stringWithPrecision(visibility.stdDev, 1) + ")");
+                    CycleTelemetry::getInstance().countVisibilityWarning();
+                }
+            }
 
             if (saveAllFiles) {
                 roi->imageRoi->saveJpgToFile(formatFileName("/sdcard/img_tmp/" + roi->param->roiName + "_org.jpg"));

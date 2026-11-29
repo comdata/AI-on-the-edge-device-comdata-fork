@@ -134,6 +134,10 @@
               <td class="label">Missed Schedule Slots</td>
               <td class="val"><output id="missed"></output></td>
             </tr>
+            <tr>
+              <td class="label">Visibility Warnings</td>
+              <td class="val"><output id="visibility"></output></td>
+            </tr>
           </table>
         </div>
       </div>
@@ -246,6 +250,7 @@
       document.getElementById('completed').textContent = data.counters.completed;
       document.getElementById('failed').textContent = data.counters.failed;
       document.getElementById('missed').textContent = data.counters.missed_schedule_slots;
+      document.getElementById('visibility').textContent = data.counters.visibility_warnings;
       document.getElementById('over_threshold').textContent =
         data.counters.over_threshold + ' (above ' + (data.threshold_ms / 1000) + ' s)';
       document.getElementById('duration').textContent = (last.duration_ms || 0) + ' ms';

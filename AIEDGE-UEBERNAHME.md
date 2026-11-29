@@ -38,6 +38,11 @@ tflite-Kompilierung den Container per OOM killt), Paket
   statt direkt hintereinander zu laufen; ein manueller `/cycle_start` verankert neu. Aufnahmezeitpunkt kommt
   aus `captureToBasisImage`. Die Slot-Arithmetik hat einen Host-Test
   (`code/test/host/test_cycle_schedule.py`, 24 Prüfungen), der mit dem echten Header kompiliert und läuft.
+- **A2 (Sichtbarkeit, nur Meldung)** — `RoiVisibility.h` prüft jeden analogen Wähler-Ausschnitt auf Kontrast
+  (Luma-Mittel, Streuung, Anteil fast schwarzer/weißer Pixel) und meldet „flat / too dark / too bright" im Log
+  samt ROI-Name; gezählt als `visibility_warnings` in `/cycle_timing` und auf der Diagnose-Seite. Bewusst **ohne**
+  Ablehnung der Ablesung – der Zähler läuft produktiv. Host-Test `code/test/host/test_roi_visibility.py` belegt
+  die Erkennung (uniform/schwarz/weiß/strukturiert), am Gerät bleibt der Zähler nach mehreren Zyklen bei 0.
 - **B2** — HTTP-Kamerazugriffe (`/camera?task=capture`, `?task=stream`, Dateiaufnahme) warten nur noch 500 ms auf
   den Kamera-Mutex und antworten dann `503` mit `Retry-After: 5` statt den Webserver für einen ganzen Zyklus zu
   blockieren. Der Erkennungspfad wartet weiter unbegrenzt.

@@ -42,7 +42,8 @@ failed and how far apart the actual camera captures were.
     "completed": 41,
     "failed": 1,
     "over_threshold": 3,
-    "missed_schedule_slots": 2
+    "missed_schedule_slots": 2,
+    "visibility_warnings": 0
   },
   "last": {
     "start_us": 12345678,
@@ -63,6 +64,9 @@ failed and how far apart the actual camera captures were.
 ```
 
 * `over_threshold` counts cycles longer than `threshold_ms` (30 s), including failed ones.
+* `visibility_warnings` counts analog dial crops whose contrast was too low to trust (covered lens, fog, glare).
+  It is a report only: the reading is still computed and published, so check the device log for the ROI name and
+  the measured mean and spread.
 * `missed_schedule_slots` counts automatic start slots that elapsed during an overrunning cycle. The scheduler
   keeps a monotonic slot cadence: a 35 s cycle on a 30 s interval skips the slot at second 30 and runs at
   second 60 instead of starting back-to-back catch-up runs. A manual `/cycle_start` re-anchors the cadence.
