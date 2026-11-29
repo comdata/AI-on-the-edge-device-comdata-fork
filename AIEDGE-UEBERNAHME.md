@@ -56,7 +56,8 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **C3 (Teil)** — `GET /wlan?task=scan` und `getWlanNetworks()` existieren, aktuell nur in der Konfigurationsseite
   verdrahtet, nicht im Setup-Assistenten.
 
-**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, B7, C1, C2, C4, D1, D2, E1–E6, F2.
+**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, B7, C1, C2, D1, D2, E1–E5, F2.
+C4 und E6 sind nicht markiert und bleiben außen vor.
 
 ## Befund am Gerät während der Verifikation (nicht von diesem Branch verursacht)
 
