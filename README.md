@@ -3,6 +3,10 @@
   <span style="vertical-align: middle;">AI-on-the-Edge Device [comdataFork]</span>
 </h1>
 
+> **Lineage:** [jomjol’s AI-on-the-edge-device](https://github.com/jomjol/AI-on-the-edge-device) →
+> [Slider0007’s fork](https://github.com/Slider0007/AI-on-the-edge-device) (v18 line) → this fork (`comdataFork`).
+> See [Support / Community](#support--community) for what that means.
+
 Artificial intelligence is everywhere — from speech recognition to image analysis. While traditional AI often relies on powerful cloud 
 servers, **AI-on-edge** runs directly on compact, affordable devices. This project brings edge computing to your home by using a low-cost, 
 AI-enabled device to digitize your analog meters — whether it's water, gas or electricity. With budget-friendly hardware and an easy setup, 
@@ -23,6 +27,7 @@ you can turn any standard meter into a smart, connected device.
 - **Durability** – Minimizes SD card wear by keeping process data (ROIs, models, markers) in RAM
 - **Performance** - Reduced I/O cycles (data kept in RAM) and hardware-optimized routines
 - **User Experience** – Consistent UI, dynamic config reloads without reboot, improved error handling/logging
+- **WebUI** – English and German UI (starts in the browser's language), form login with independent sessions, light/dark theme
 - **Configuration** – Firmware-managed JSON-based config for better maintainability and resilience
 - **Codebase** – Streamlined, mostly consistently styled, easier to maintain
 - **API Design** – Relevant APIs use JSON notation for seamless integration
@@ -33,6 +38,7 @@ Further refinements are documented in the [changelog](CHANGELOG.md) (starting at
 
 ## APIs & Integrations
 - **[Home Assistant Integration](docs/API/MQTT/home-assistant-discovery.md)** – Automatic device discovery via MQTT
+- **[Custom Home Assistant integration](ha/custom_components/ai_on_the_edge)** – Local component that polls the REST API (no MQTT needed)
 - **[REST API](docs/API/REST/_OVERVIEW.md)** – Retrieve live data, check device status, and issue control commands over HTTP
 - **[MQTT v3](docs/API/MQTT/_OVERVIEW.md)** – Publish data to your MQTT broker (TLS supported)
 - **InfluxDB v1 / v2** – Log data directly into time-series databases (TLS supported)
@@ -96,10 +102,11 @@ image quality. The ideal setting may vary depending on your specific hardware se
 There are several convenient options to install the firmware and prepare the SD card content.
 
 ### Download Firmware
-- **Releases** - Official firmware releases are available on the **[GitHub Releases Page](https://github.com/slider0007/AI-on-the-edge-device/releases)**<br>
-- **Development Builds** - You can also test the latest development build / upcoming release via pull request labeled
-[autorelease: pending](https://github.com/Slider0007/AI-on-the-edge-device/pulls?q=is%3Aopen+is%3Apr+label%3A%22autorelease%3A+pending%22). 
-Follow the instructions at the bottom of the pull request to download the corresponding precompiled development build.
+- **Releases** - Official firmware releases are available on the **[GitHub Releases Page](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/releases)**<br>
+- **Development Builds** - The current `develop` state is built by CI on every push; open the
+[latest successful build](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/actions/workflows/build-release.yaml?query=branch%3Adevelop+is%3Asuccess)
+and download the artifact for your board (`AI-on-the-edge-device__<board>__comdataFork_*`).
+Releases are cut from `main`, which `develop` reaches by a merge.
 
 ⚠️ **Important:** Do **not** use source files directly from the repository — this includes SD card preparation. Always use the official 
 precompiled release packages or GitHub CI precompiled development builds. Using any of the source files may result in incomplete or 
@@ -111,10 +118,12 @@ Once the initial installation is complete, it is **strongly recommended** to per
 web interface**: `System > OTA Update`. This method ensures seamless upgrades with minimal risk.
 
 ---
-### Option 1: Web Installer (Only For Releases)
+### Option 1: Web Installer (upstream firmware only)
 
-For the easiest and most user-friendly setup, use the **[Web Installer](https://slider0007.github.io/AI-on-the-edge-device/)**.<br>
-Follow the step-by-step instructions on the Web Installer page. More details: [Web Installer Provisioning Guide](docs/Installation/DeviceProvisioning/WebInstaller.md)
+The **[upstream Web Installer](https://slider0007.github.io/AI-on-the-edge-device/)** belongs to Slider0007's fork and
+flashes **that** firmware, not a `-comdataFork` release — this fork has no hosted installer. Use it to get a device to a
+working baseline, or install this fork with Option 2 or through `System > OTA Update` on a device already running it.
+More details: [Web Installer Provisioning Guide](docs/Installation/DeviceProvisioning/WebInstaller.md)
 
 <img src="images/webinstaller_home.jpg" width="800">
 
@@ -126,15 +135,18 @@ prepare the SD card manually.
 
 ## Build Yourself
 Developers and advanced users can build the firmware from source. Follow the [Build / Developer Guide](docs/Development/Instructions.md) for environment setup, firmware compilation and debugging. If you don’t need to customize the firmware, it’s easier to use the precompiled releases provided on the 
-[Releases Page](https://github.com/slider0007/AI-on-the-edge-device/releases/).
+[Releases Page](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/releases/).
 
 
 ## Support / Community
-ℹ️ This is a fork of [jomjol’s project](https://github.com/jomjol/AI-on-the-edge-device), customized for personal use.
+ℹ️ **Lineage:** this project is a fork of
+**[Slider0007's AI-on-the-edge-device](https://github.com/Slider0007/AI-on-the-edge-device)** (the v18 line), which itself
+is a fork of **[jomjol's original AI-on-the-edge-device](https://github.com/jomjol/AI-on-the-edge-device)**.
 
 - It is **actively developed and maintained** independently
-- It is **no longer compatible** with the upstream project
-- It still uses the core principle of [jomjol’s project](https://github.com/jomjol/AI-on-the-edge-device) — make sure to **respect the upstream license**
+- Slider0007's `develop` is still merged regularly, so shared fixes keep coming in; jomjol's line split off in 2023
+  (v16.1.0) and is **no longer compatible**
+- It still uses the core principle of [jomjol's project](https://github.com/jomjol/AI-on-the-edge-device) — make sure to **respect the upstream license**
 - It remains public to give something back to the community and help others with similar use cases
 - Customized code can be used for **non-commercial purposes** - be fair and **credit the original source**
 - Community discussions, feedback and bug reports are always welcome and appreciated
