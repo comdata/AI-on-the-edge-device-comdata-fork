@@ -181,6 +181,19 @@ static bool validateStagedPackage(void)
         return false;
     }
 
+    // The WebUI needs its stylesheet and the shared script. Without them a truncated
+    // extraction still "has" an index.html, but the result is an unusable interface.
+    const char *requiredWebUiFiles[] = {"global.js", "style.css", "firework.js"};
+    for (const char *requiredFile : requiredWebUiFiles) {
+        const std::string path = std::string(DIR_OTA_STAGED_HTML) + "/" + requiredFile;
+        struct stat fileStat;
+        if (!fileExists(path) || stat(path.c_str(), &fileStat) != 0 || fileStat.st_size == 0) {
+            LogFile.writeToFile(ESP_LOG_ERROR, TAG,
+                                "Staged package incomplete: WebUI file missing or empty: " + std::string(requiredFile));
+            return false;
+        }
+    }
+
     const std::string firmwareVersion = readStagedFirmwareVersion();
     FILE *file = fopen(htmlVersionFile.c_str(), "rb");
     if (firmwareVersion.empty() || !file) {
