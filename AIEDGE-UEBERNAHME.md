@@ -88,7 +88,7 @@ tflite-Kompilierung den Container per OOM killt), Paket
   in eine Schleife zu laufen (`server_ota.cpp:535-670`). Stromausfall während des Flashs lässt die alte App
   bootbar, das Paket bleibt liegen und wird beim nächsten Boot erneut verarbeitet.
 
-**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, C1, D2, E1–E5.
+**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1, A3–A8, B4, B6, C1, D2, E1–E5. (A2 ist als reine Meldung umgesetzt, ohne Ablehnung der Ablesung.)
 
 ### Zurückgestellt, mit Begründung
 
