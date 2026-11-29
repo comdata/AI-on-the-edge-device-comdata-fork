@@ -1,5 +1,30 @@
 # Changelog
 
+## [18.5.0-comdataFork](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/compare/v18.4.0-comdataFork...v18.5.0-comdataFork) (2026-11-29)
+
+
+### Features
+
+* **ha:** firmware update entity ([927b08e](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/927b08edb33e4332a166a402656048735062bb28))
+* **setup:** test reading, dial direction help and auto framing ([afc3190](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/afc3190ec2fd8066790908d3b8d6e6e81d072a98))
+* **system:** dynamic CPU frequency scaling with 80 MHz minimum ([c8e1a1b](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/c8e1a1bed735d8aff00abce86a66c40baaef0f94))
+* **webui:** redirect to the login form when the session expired ([8112a91](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/8112a919bd6329f760dfc17240a925f0d07679a6))
+* **webui:** start in the browser language when none is chosen ([92936fa](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/92936fab4a9e3f7c710a4cc46f6d2e42212d762c))
+
+
+### Bug Fixes
+
+* **ha:** do not offer a release update for a branch build ([93090c1](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/93090c1de3f8dce8d413a2226a24c4c845148eb1))
+* **ha:** fetch the latest release when the update entity is added ([4ae4224](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/4ae4224e3d888c3e9d251d28470acc1663725cf7))
+* **ha:** read the latest release from the releases redirect, not the rate limited API ([aeb6e0f](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/aeb6e0f434633ed044dc0b8973e32dbe7853d49a))
+* **ota:** build the staged asset paths as strings ([c07da4f](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/c07da4f675cdcf091c5724b66d8b3134e02cf36a))
+* **ota:** validate staged packages and resolve the latest release on the device ([cd32eda](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/cd32eda0740a112ef4521ccd1c6a179785ac609c))
+
+
+### Other Changes
+
+* **release:** release from main, develop stays the integration branch ([a1c9fe9](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/a1c9fe903c1d676e54074212727c6b201cafe65c))
+
 ## [18.4.0-comdataFork](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/compare/v18.3.3-comdataFork...v18.4.0-comdataFork) (2026-11-27)
 
 
