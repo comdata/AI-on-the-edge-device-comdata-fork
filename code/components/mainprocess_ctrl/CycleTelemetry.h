@@ -50,6 +50,7 @@ struct CycleTelemetrySnapshot {
     uint32_t overThreshold;    // cycles above CYCLE_TELEMETRY_THRESHOLD_MS
     uint32_t missedSlots;      // automatic start slots that elapsed without a run
     uint32_t visibilityWarnings; // analog crops reported without contrast since boot
+    uint32_t dialMismatches;     // analog dial groups reported without the decades carry since boot
     int64_t thresholdMs;
     CycleTelemetryLastCycle last;
     uint8_t historyCount;                                  // 0..CYCLE_TELEMETRY_HISTORY
@@ -146,6 +147,13 @@ class CycleTelemetry {
     {
         lock();
         data.visibilityWarnings++;
+        unlock();
+    }
+
+    void countDialMismatch()
+    {
+        lock();
+        data.dialMismatches++;
         unlock();
     }
 

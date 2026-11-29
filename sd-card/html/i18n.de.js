@@ -539,6 +539,7 @@ window.I18N_DICT = {
   "Failed": "Fehlgeschlagen",
   "Missed Schedule Slots": "Verpasste Startslots",
   "Visibility Warnings": "Sichtbarkeits-Warnungen",
+  "Dial Carry Warnings": "Warnungen Zählerübertrag",
   "Stages of the Last Cycle": "Phasen des letzten Zyklus",
   "Recently finished cycles": "Zuletzt abgeschlossene Zyklen",
   "End (uptime)": "Ende (Laufzeit)",

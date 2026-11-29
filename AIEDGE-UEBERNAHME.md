@@ -38,6 +38,12 @@ tflite-Kompilierung den Container per OOM killt), Paket
   statt direkt hintereinander zu laufen; ein manueller `/cycle_start` verankert neu. Aufnahmezeitpunkt kommt
   aus `captureToBasisImage`. Die Slot-Arithmetik hat einen Host-Test
   (`code/test/host/test_cycle_schedule.py`, 24 Prüfungen), der mit dem echten Header kompiliert und läuft.
+- **A3 (Cross-Dial, nur Meldung)** — `DialConsistency.h` prüft den Zehnerübertrag benachbarter analoger Wähler
+  (Toleranz 1,1 Wählereinheiten, Umbruch an der Nullmarke) und meldet Abweichungen im Log (einmal pro Boot auf
+  WARN, danach DEBUG) sowie als `dial_mismatches` in `/cycle_timing`. Host-Test
+  `code/test/host/test_dial_consistency.py`. **Befund am Gerät:** `main_ana1=0.7`, `ana2=7.9`, `ana3=9.2` passen
+  zusammen, `ana4=5.0` liegt stabil 3,0 Einheiten neben dem erwarteten 2,0 – entweder ein anderer Maßstab des
+  feinsten Wählers, eine hängende Nadel oder ein Modell-Bias; die Ablesung selbst bleibt unverändert.
 - **A2 (Sichtbarkeit, nur Meldung)** — `RoiVisibility.h` prüft jeden analogen Wähler-Ausschnitt auf Kontrast
   (Luma-Mittel, Streuung, Anteil fast schwarzer/weißer Pixel) und meldet „flat / too dark / too bright" im Log
   samt ROI-Name; gezählt als `visibility_warnings` in `/cycle_timing` und auf der Diagnose-Seite. Bewusst **ohne**
