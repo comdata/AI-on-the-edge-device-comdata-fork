@@ -70,4 +70,5 @@ failed and how far apart the actual camera captures were.
 
 > **Tip**: This endpoint is meant for cadence and failure analysis. For the reading itself use
 > [/process_data](process_data.md); for history use [/data](data.md). The WebUI shows the same data under
-> *System → Cycle Timing* (`sys_cycle_timing.html`).
+> *System → Cycle Timing* (`sys_cycle_timing.html`). For a quick cadence check from a workstation use
+> `AIOE_USER=… AIOE_PASSWORD=… python3 tools/cycle_trial.py --samples 8 --interval 10`.

@@ -44,6 +44,9 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **C2 (Cycle-Diagnose)** — neue WebUI-Seite `sys_cycle_timing.html` unter *System → Cycle Timing*: Zähler,
   letzter Zyklus, Phasenzeiten, Boot-ID, optionaler Auto-Refresh; deutsche Beschriftung über `i18n.de.js`.
   Lokal mit Stub-Endpunkt in Chrome gerendert und geprüft, danach per `/upload/html/…` direkt aufs Gerät gelegt.
+- **B1-Werkzeug** — `tools/cycle_trial.py` sammelt `/cycle_timing`-Proben (Login, Boot-ID-Prüfung, Median/Min/Max
+  für Zyklusdauer und Aufnahmeintervall) und meldet eine unsaubere Kadenz mit Exitcode 1. Am Gerät gelaufen:
+  8 Proben über 80 s, 1 Zyklus, 0 Fehler, Intervall-Median 60013 ms.
 - **B5** — OTA prüft vor dem Schreiben (und, wenn die Asset-Größe bekannt ist, vor dem Download) den freien
   SD-Platz: Paket × 2 + 1 MiB Reserve. Fehlt Platz, bricht der Pull mit `insufficient SD space (… free, … required)`
   ab, statt halb zu schreiben.
