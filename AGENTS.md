@@ -73,6 +73,8 @@ stage times, missed slots; WebUI *System → Cycle Timing*), `/ota_health`
 
 Deploy checks: `tools/device_check.py` (versions, update state, cadence, page;
 exit 1 on mismatch) and `tools/cycle_trial.py` (cadence samples over a window).
+`tools/fallback_check.py` shows raw vs published value per sequence (exit 2 on an
+E92 fallback mismatch) and clears the fallback only with `--clear`.
 
 In v18 a `POST /config` is **not** applied to the running process for ROI/model
 changes. Either reboot (`/reboot`) or post the same full config to

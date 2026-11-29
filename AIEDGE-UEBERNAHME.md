@@ -102,7 +102,9 @@ C4 und E6 sind nicht markiert und bleiben außen vor.
   Fallback liegt 4.9 m³ zu hoch, weshalb jeder neue Wert verworfen wird. Der Zustand bestand schon vor dem
   Deploy (Log 21:28/21:29). Bereinigen nur mit `GET /set_fallbackvalue?sequence=main&value=-1` (Fallback
   löschen), damit der nächste plausible Wert übernommen wird – das ändert den Zählerstand in Home Assistant
-  und ist deshalb eine Entscheidung des Nutzers.
+  und ist deshalb eine Entscheidung des Nutzers. `tools/fallback_check.py` zeigt die Abweichung an und
+  leert den Fallback nur mit ausdrücklichem `--clear` (am Gerät geprüft: Rohwert 453.07189, veröffentlicht
+  457.94563, Exitcode 2).
 - Einzelner Ausreißer `157.06783` um 21:32 (Rate −291) – bekannter Digit-Fehlgriff, vom Rate-Limiter korrekt
   verworfen.
 - Das Gerätedatum ist korrekt (`current_time 2026-11-29T21:34+0100`); `data_2025-11-26.csv` ist ein Altbestand,
