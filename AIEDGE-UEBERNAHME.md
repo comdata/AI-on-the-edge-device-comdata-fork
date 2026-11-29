@@ -94,7 +94,21 @@ tflite-Kompilierung den Container per OOM killt), Paket
   in eine Schleife zu laufen (`server_ota.cpp:535-670`). Stromausfall während des Flashs lässt die alte App
   bootbar, das Paket bleibt liegen und wird beim nächsten Boot erneut verarbeitet.
 
-**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1, A3–A8, B4, B6, C1, D2, E1–E5. (A2 ist als reine Meldung umgesetzt, ohne Ablehnung der Ablesung.)
+**Offen** (Reihenfolge wie oben, Aufwand unverändert): B4, B6, C1, D2, E1–E5. (A1, A4, A5, A6, A8 sind nach Prüfung nicht übertragbar bzw. abgedeckt; A2 und A3 sind als reine Meldungen umgesetzt.)
+
+### Nicht übertragbar bzw. bereits abgedeckt (gegen den Code geprüft)
+
+- **A4/A5 (Accounting, Checkpoints)** — unser Zähler liefert einen **absoluten** Wert aus Ziffern plus Analogwählern;
+  die Umdrehungszählung zwischen zwei Bildern, die AIEdges Engine nötig macht, entfällt hier. Sprünge begrenzt
+  `postprocessing.sequence[].maxRate` (Rate pro Minute, `cfgDataStruct.h:173`), Mehrdeutigkeit fängt der
+  Rate-Guard mit Fallback. Der Zustand liegt bereits in NVS (Fallback-Wert + Zeitstempel, jede Runde
+  geschrieben); ein zweiter Checkpoint-Store würde dieselbe Information doppelt führen.
+- **A6 (Max-Durchfluss)** — inhaltlich dasselbe wie `maxRate`; ein separater Grenzwert ohne neue Information.
+- **A8 (Meter-Profil)** — Zählertyp/Einheit (`homeassistant.metertype`), `decimalshift` je Sequenz und
+  kameraunabhängiger Start existieren; die HA-Integration bildet die Einheiten ab. Eine zusätzliche
+  Profil-Abstraktion ändert daran nichts.
+- **A1 (Polar-Reader)** — braucht ein auf diesen Zähler trainiertes Modell. Die vorhandenen Ziffern-/Analog-CNNs
+  liefern am Gerät stabile Werte (453,07 über viele Zyklen), der Umbau wäre ein Projekt ohne belegten Nutzen.
 
 ### Zurückgestellt, mit Begründung
 

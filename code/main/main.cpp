@@ -2,6 +2,9 @@
 
 #include <string>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 #include <nvs_flash.h>
 #include <esp_psram.h>
 #include <esp_vfs_fat.h>
@@ -411,7 +414,21 @@ esp_err_t initSDCard()
     // Note: esp_vfs_fat_sdmmc_mount is an all-in-one convenience function.
     // Please check its source code and implement error recovery when developing
     // production applications.
-    ret = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
+    // A card that is not ready a few hundred milliseconds after power-up fails the
+    // first mount although it works afterwards; retry a bounded number of times.
+    constexpr int sdMountAttempts = 3;
+    for (int attempt = 1; attempt <= sdMountAttempts; attempt++) {
+        ret = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
+        if (ret == ESP_OK) {
+            break;
+        }
+
+        ESP_LOGW(TAG, "SD card mount attempt %d of %d failed (0x%x)", attempt, sdMountAttempts, ret);
+        if (attempt < sdMountAttempts) {
+            sdmmc_host_deinit(); // release the host before the next attempt
+            vTaskDelay(pdMS_TO_TICKS(500));
+        }
+    }
 
     if (ret != ESP_OK) {
         initStatusLed(); // Init status LED if required. Ensure it is not init twice
