@@ -1276,6 +1276,112 @@ esp_err_t handler_reboot(httpd_req_t *req)
 }
 
 
+// /ota_health: read-only view of the update state. Answers what runs, how the last
+// boot ended, whether a staged package still waits and whether the running image is
+// already marked valid. It changes nothing and never triggers an update.
+static const char *resetReasonName(esp_reset_reason_t reason)
+{
+    switch (reason) {
+        case ESP_RST_POWERON:
+            return "power_on";
+        case ESP_RST_EXT:
+            return "external";
+        case ESP_RST_SW:
+            return "software";
+        case ESP_RST_PANIC:
+            return "panic";
+        case ESP_RST_INT_WDT:
+            return "interrupt_watchdog";
+        case ESP_RST_TASK_WDT:
+            return "task_watchdog";
+        case ESP_RST_WDT:
+            return "watchdog";
+        case ESP_RST_DEEPSLEEP:
+            return "deepsleep";
+        case ESP_RST_BROWNOUT:
+            return "brownout";
+        case ESP_RST_SDIO:
+            return "sdio";
+        default:
+            return "unknown";
+    }
+}
+
+
+static const char *otaImageStateName(esp_ota_img_states_t state)
+{
+    switch (state) {
+        case ESP_OTA_IMG_NEW:
+            return "new";
+        case ESP_OTA_IMG_PENDING_VERIFY:
+            return "pending_verify";
+        case ESP_OTA_IMG_VALID:
+            return "valid";
+        case ESP_OTA_IMG_INVALID:
+            return "invalid";
+        case ESP_OTA_IMG_ABORTED:
+            return "aborted";
+        default:
+            return "undefined";
+    }
+}
+
+
+esp_err_t handler_ota_health(httpd_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    cJSON_AddStringToObject(root, "firmware_version", getFwVersion().c_str());
+
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    cJSON_AddStringToObject(root, "running_partition", running ? running->label : "unknown");
+
+    esp_ota_img_states_t imageState = ESP_OTA_IMG_UNDEFINED;
+    if (running && esp_ota_get_state_partition(running, &imageState) == ESP_OK) {
+        cJSON_AddStringToObject(root, "image_state", otaImageStateName(imageState));
+    }
+    else {
+        cJSON_AddStringToObject(root, "image_state", "unknown");
+    }
+
+    cJSON_AddStringToObject(root, "reset_reason", resetReasonName(esp_reset_reason()));
+    cJSON_AddNumberToObject(root, "uptime_s", (double)getUptime());
+    cJSON_AddNumberToObject(root, "free_heap", (double)esp_get_free_heap_size());
+
+    bool staged = fileExists(FILE_OTA_STAGED_PACKAGE);
+    cJSON_AddBoolToObject(root, "staged_package", staged);
+    if (staged) {
+        struct stat fileStat;
+        if (stat(FILE_OTA_STAGED_PACKAGE, &fileStat) == 0) {
+            cJSON_AddNumberToObject(root, "staged_package_size", (double)fileStat.st_size);
+        }
+    }
+
+    std::string stagedHtmlVersion;
+    const std::string stagedVersionFile = std::string(DIR_OTA_STAGED_HTML) + "/version.txt";
+    if (readFileToString(stagedVersionFile, stagedHtmlVersion)) {
+        cJSON_AddStringToObject(root, "staged_html_version", stagedHtmlVersion.c_str());
+    }
+
+    char *out = cJSON_PrintUnformatted(root);
+    if (out == NULL) {
+        cJSON_Delete(root);
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, out);
+    cJSON_free(out);
+    cJSON_Delete(root);
+    return ESP_OK;
+}
+
+
 void registerOtaRebootUri(httpd_handle_t server)
 {
     ESP_LOGI(TAG, "Registering URI handlers");
@@ -1296,6 +1402,12 @@ void registerOtaRebootUri(httpd_handle_t server)
     camuri.method = HTTP_POST;
     camuri.uri = "/ota/*";
     camuri.handler = HTTP_AUTH_BASIC(handler_ota);
+    camuri.user_ctx = httpServerData;
+    httpd_register_uri_handler(server, &camuri);
+
+    camuri.method = HTTP_GET;
+    camuri.uri = "/ota_health";
+    camuri.handler = HTTP_AUTH_BASIC(handler_ota_health);
     camuri.user_ctx = httpServerData;
     httpd_register_uri_handler(server, &camuri);
 

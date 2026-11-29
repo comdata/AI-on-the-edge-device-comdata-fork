@@ -43,3 +43,34 @@ The OTA handler automatically:
 - Content:
   - On success: `success: Upload successful. Device reboots to process OTA package`
   - On failure: An appropriate HTTP error response is returned
+
+---
+
+### Update state: `GET /ota_health`
+
+Read-only view of the update state. It changes nothing and never triggers an update.
+
+- **Method:** `GET`
+- **Content-Type:** `application/json`
+
+```json
+{
+  "firmware_version": "feat/example-abc1234",
+  "running_partition": "ota_0",
+  "image_state": "valid",
+  "reset_reason": "software",
+  "uptime_s": 412,
+  "free_heap": 1648246,
+  "staged_package": false
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `running_partition` | Partition label the firmware runs from (`ota_0`/`ota_1`) |
+| `image_state` | `new`, `pending_verify`, `valid`, `invalid`, `aborted`, `undefined`; with the legacy bootloader it stays `new`, because rollback is not supported |
+| `reset_reason` | Why the device started last: `power_on`, `software`, `panic`, `task_watchdog`, `brownout`, … |
+| `staged_package` | `true` while a downloaded or uploaded package still waits in `/.ota_staged`; it is processed again on the next boot |
+| `staged_package_size`, `staged_html_version` | Only present while a package waits |
+
+Use it after a deployment to confirm the new firmware and WebUI are in place and that no package is left behind.
