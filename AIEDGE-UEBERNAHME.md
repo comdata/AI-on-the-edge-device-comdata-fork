@@ -52,7 +52,8 @@ tflite-Kompilierung den Container per OOM killt), Paket
   wartet und welche HTML-Version darin steckt. Damit ist ein Deployment nachprüfbar (Doku: `docs/API/REST/ota.md`).
 - **B5** — OTA prüft vor dem Schreiben (und, wenn die Asset-Größe bekannt ist, vor dem Download) den freien
   SD-Platz: Paket × 2 + 1 MiB Reserve. Fehlt Platz, bricht der Pull mit `insufficient SD space (… free, … required)`
-  ab, statt halb zu schreiben.
+  ab, statt halb zu schreiben. Seit 30.11. gilt die Prüfung auch für den Upload-Pfad `POST /ota/<zip>`
+  (`507 Insufficient Storage`, bevor das erste Byte geschrieben wird).
 - **B8 (Teil)** — Datenlog-Zeile wird zusätzlich `fflush`/`fsync`-gesichert, damit ein Stromausfall keine halbe
   Zeile hinterlässt.
 

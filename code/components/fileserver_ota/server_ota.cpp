@@ -845,7 +845,7 @@ static bool otaHttpOpenPackage(esp_http_client_handle_t httpClient, int &httpSta
 
 // Refuses an update when the card cannot hold the package plus its extracted
 // contents. The required bytes are a conservative estimate, not a measurement.
-static bool otaCheckFreeSpace(int64_t packageBytes)
+static bool otaCheckFreeSpace(int64_t packageBytes, std::string *error = nullptr)
 {
     uint64_t totalBytes = 0;
     uint64_t freeBytes = 0;
@@ -856,9 +856,15 @@ static bool otaCheckFreeSpace(int64_t packageBytes)
 
     int64_t requiredBytes = packageBytes * 2 + 1024 * 1024;
     if ((int64_t)freeBytes < requiredBytes) {
-        otaPullError = "insufficient SD space (" + std::to_string(freeBytes / 1024) + " KB free, " +
-                       std::to_string(requiredBytes / 1024) + " KB required)";
-        LogFile.writeToFile(ESP_LOG_ERROR, TAG, "OTA download: " + otaPullError);
+        const std::string message = "insufficient SD space (" + std::to_string(freeBytes / 1024) + " KB free, " +
+                                    std::to_string(requiredBytes / 1024) + " KB required)";
+        if (error != nullptr) {
+            *error = message;
+        }
+        else {
+            otaPullError = message;
+        }
+        LogFile.writeToFile(ESP_LOG_ERROR, TAG, "OTA: " + message);
         return false;
     }
 
@@ -1137,6 +1143,16 @@ esp_err_t handler_ota(httpd_req_t *req)
 
     if (req->content_len == 0 || req->content_len > MAX_FILE_SIZE) {
         httpd_resp_send_err(req, HTTPD_413_CONTENT_TOO_LARGE, "Invalid file size, must be > 0 and < " MAX_FILE_SIZE_STR);
+        return ESP_FAIL;
+    }
+
+    // Refuse before the first byte is written: a package that does not fit would fail
+    // half-way and leave the staging folder behind.
+    std::string spaceError;
+    if (!otaCheckFreeSpace(req->content_len, &spaceError)) {
+        httpd_resp_set_status(req, "507 Insufficient Storage");
+        httpd_resp_set_type(req, "text/plain");
+        httpd_resp_sendstr(req, spaceError.c_str());
         return ESP_FAIL;
     }
 

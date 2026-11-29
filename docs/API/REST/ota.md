@@ -26,6 +26,10 @@ Supported file types:
 | `.BIN` | MCU firmware image |
 
 
+If the SD card cannot hold the package plus its extracted contents, the upload is refused with
+`507 Insufficient Storage` and a message naming the free and required kilobytes. Nothing is written in
+that case. The same check runs before a `POST /ota/pull` download starts.
+
 The OTA handler automatically:
 
 1. Receives the uploaded file
