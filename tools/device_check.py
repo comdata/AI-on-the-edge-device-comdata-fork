@@ -101,6 +101,8 @@ def main():
         check("diagnostics page", "cycle_timing" in page and "firework.js" in page)
         menu = get(opener, f"{args.origin}/index.html", expect_json=False)
         check("menu entry", "sys_cycle_timing.html" in menu)
+        recovery = get(opener, f"{args.origin}/recovery", expect_json=False)
+        check("recovery page", "Device recovery" in recovery and "mounted" in recovery)
     except (urllib.error.URLError, OSError) as error:
         check("webui pages", False, str(error))
 

@@ -21,4 +21,7 @@ void allocateWebserverHelperMemory(void);
 httpd_handle_t startWebserver(void);
 void registerWebserverUri(httpd_handle_t server, const char *basePath);
 
+esp_err_t handler_recovery(httpd_req_t *req);
+void registerRecoveryUri(httpd_handle_t server);
+
 #endif // WEBSERVER_H

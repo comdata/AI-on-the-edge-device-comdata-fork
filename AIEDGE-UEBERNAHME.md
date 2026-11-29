@@ -118,7 +118,11 @@ tflite-Kompilierung den Container per OOM killt), Paket
 
 ### B4 (Storage-Recovery): Stand
 
-Ohne SD-Karte startet kein Webserver, deshalb gibt es noch keine Recovery-Oberfläche. Im Boot-Pfad ist
+Die Recovery-Seite `GET /recovery` ist gebaut und am Gerät geprüft: sie liest nichts von der SD-Karte und zeigt
+Firmware-/WebUI-Version, Kartenstatus samt freiem Speicher (am Gerät: „mounted, 3743 MB free of 3772 MB"),
+Neustart-Grund, Laufzeit, freien Heap und Hinweise; ohne Login antwortet sie 401 wie der Rest der WebUI. Sie
+ist vor den Wildcard-Routen registriert, sonst schluckt der Datei-Handler sie. Offen bleibt der Start ohne
+SD-Karte: dafür braucht es einen eigenen HTTP-Server plus Netzwerk-Start vor der SD-Prüfung. Im Boot-Pfad ist
 inzwischen eingebaut: drei schnelle Mount-Versuche, danach alle 10 s ein weiterer; nach zwei Minuten ohne
 Karte startet das Gerät neu (setzt den SDMMC-Host zurück) statt stehenzubleiben. Eine Notfall-UI ohne Karte
 braucht einen eigenen HTTP-Server plus Netzwerk-Start vor der SD-Prüfung; ohne physischen Zugang zum Gerät

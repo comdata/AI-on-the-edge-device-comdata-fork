@@ -20,6 +20,7 @@ Further details can be found in the respective REST API endpoint description.
 | [/editflow](editflow.md)             | Parametrization Helper                             | HTML        | 
 | [/recognition_details](recognition_details.md)|Image Recognition Details (WebUI Page)     | HTML        |
 | [/cycle_timing](cycle_timing.md)     | Cycle cadence, stage timings, missed slots           | JSON        |
+| [/recovery](recovery.md)             | Firmware-resident status page, works without SD card | HTML        |
 | [/camera](camera.md)                 | Camera Capture, Stream, Parametrization + Flashlight| HTML       | 
 | [/gpio](gpio.md)                     | Read / Control GPIO                                | JSON + HTML | 
 | [/mqtt](mqtt.md)                     | Publish HA discovery topics / Device info topics   | HTML        | 

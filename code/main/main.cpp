@@ -302,6 +302,7 @@ extern "C" void app_main(void)
     registerConfigFileUri(server);
     registerWlanUri(server);
     registerCameraUri(server);
+    registerRecoveryUri(server); // before the wildcard routes, which would swallow it
     registerMainFlowTaskUri(server);
     registerFileserverUri(server, "/sdcard");
     registerOtaRebootUri(server);
