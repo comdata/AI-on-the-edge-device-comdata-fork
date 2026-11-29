@@ -63,8 +63,13 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **D3 (Kern)** — Der Stream gibt den Kamera-Mutex vor dem Netzversand frei; offen bleibt der eigene 1-MiB-PSRAM-Puffer.
 - **C3 (Teil)** — `GET /wlan?task=scan` und `getWlanNetworks()` existieren, aktuell nur in der Konfigurationsseite
   verdrahtet, nicht im Setup-Assistenten.
+- **B7** — Wiederaufnahme nach unterbrochenem Update ist im Fork bereits eingebaut: `checkOtaUpdate()` läuft bei
+  jedem Boot (`code/main/main.cpp:120`), findet ein liegengebliebenes `/ota_staged/ota_package`, räumt Reste weg,
+  entpackt erneut, validiert und flasht; ein 5-Minuten-Watchdog und Fehlerpfade löschen den Staging-Ordner, statt
+  in eine Schleife zu laufen (`server_ota.cpp:535-670`). Stromausfall während des Flashs lässt die alte App
+  bootbar, das Paket bleibt liegen und wird beim nächsten Boot erneut verarbeitet.
 
-**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, B7, C1, D1, D2, E1–E5, F2.
+**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, C1, D2, E1–E5.
 
 ### Zurückgestellt, mit Begründung
 
