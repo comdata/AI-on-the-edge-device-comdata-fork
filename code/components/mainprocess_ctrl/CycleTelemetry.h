@@ -52,6 +52,7 @@ struct CycleTelemetrySnapshot {
     uint32_t visibilityWarnings; // analog crops reported without contrast since boot
     uint32_t dialMismatches;     // analog dial groups reported without the decades carry since boot
     int64_t thresholdMs;
+    int64_t nextStartAtUs;     // absolute planned start (esp_timer), 0 = none pending
     CycleTelemetryLastCycle last;
     uint8_t historyCount;                                  // 0..CYCLE_TELEMETRY_HISTORY
     CycleTelemetryHistoryEntry history[CYCLE_TELEMETRY_HISTORY]; // oldest first
@@ -150,6 +151,14 @@ class CycleTelemetry {
         unlock();
     }
 
+    // Absolute planned start of the next automatic cycle; 0 when none is pending.
+    void setNextStartAtUs(int64_t startAtUs)
+    {
+        lock();
+        data.nextStartAtUs = startAtUs;
+        unlock();
+    }
+
     void countDialMismatch()
     {
         lock();
@@ -180,6 +189,7 @@ class CycleTelemetry {
     {
         memset(&data, 0, sizeof(data));
         data.thresholdMs = CYCLE_TELEMETRY_THRESHOLD_MS;
+        data.nextStartAtUs = 0;
         uint8_t id[16];
         esp_fill_random(id, sizeof(id));
         for (int i = 0; i < 16; i++) {

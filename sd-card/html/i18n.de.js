@@ -533,6 +533,7 @@ window.I18N_DICT = {
   "Last Cycle Start (Uptime)": "Start des letzten Zyklus (Laufzeit)",
   "Last Capture": "Letzte Aufnahme",
   "Cycles Above Threshold": "Zyklen über der Schwelle",
+  "Next Start In": "Nächster Start in",
   "Counters (since boot)": "Zähler (seit dem Start)",
   "Attempts": "Versuche",
   "Completed": "Abgeschlossen",

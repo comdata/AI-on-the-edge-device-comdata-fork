@@ -76,6 +76,11 @@ def main():
         check("update state", True, f"{health.get('image_state')} after {health.get('reset_reason')}")
         check("no staged package", not health.get("staged_package"), str(health.get("staged_html_version", "")))
         check("heap available", health.get("free_heap", 0) > 100000, f"{health.get('free_heap')} byte")
+        check(
+            "update health gate",
+            health.get("update_healthy") is True,
+            f"{health.get('cycles_completed')} cycles, reset {health.get('reset_reason')}",
+        )
     except (urllib.error.URLError, OSError, json.JSONDecodeError) as error:
         check("/ota_health", False, str(error))
 

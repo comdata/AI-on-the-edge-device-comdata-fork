@@ -107,6 +107,10 @@
               <td class="val"><output id="capture"></output></td>
             </tr>
             <tr>
+              <td class="label">Next Start In</td>
+              <td class="val"><output id="next_start"></output></td>
+            </tr>
+            <tr>
               <td class="label">Cycles Above Threshold</td>
               <td class="val"><output id="over_threshold"></output></td>
             </tr>
@@ -259,6 +263,9 @@
       document.getElementById('over_threshold').textContent =
         data.counters.over_threshold + ' (above ' + (data.threshold_ms / 1000) + ' s)';
       document.getElementById('duration').textContent = (last.duration_ms || 0) + ' ms';
+      const nextStart = data.next_start_in_ms;
+      document.getElementById('next_start').textContent =
+        nextStart === undefined || nextStart < 0 ? 'unknown' : nextStart === 0 ? 'now' : (nextStart / 1000).toFixed(1) + ' s';
       document.getElementById('start').textContent = seconds(last.start_us || 0);
       document.getElementById('capture').textContent =
         last.capture && last.capture.last_us > 0

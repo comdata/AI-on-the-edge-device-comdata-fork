@@ -1255,10 +1255,13 @@ void task_autodoFlow(void *pvParameter)
             const CycleSchedulePlan schedulePlan =
                 autoCycleSchedule.plan(esp_timer_get_time(), intervalUs, cycleStartActualTime);
             CycleTelemetry::getInstance().countMissedSlots(schedulePlan.skipped);
+            const int64_t nowBeforeWaitUs = esp_timer_get_time();
+            CycleTelemetry::getInstance().setNextStartAtUs(schedulePlan.waitUs > 0 ? nowBeforeWaitUs + schedulePlan.waitUs : 0);
 
             if (schedulePlan.waitUs > 0) {
                 vTaskDelay(pdMS_TO_TICKS((schedulePlan.waitUs + 999) / 1000));
             }
+            CycleTelemetry::getInstance().setNextStartAtUs(0);
 
             // Check if reload config is triggered by REST API
             // ********************************************
@@ -1349,6 +1352,9 @@ esp_err_t handler_cycle_timing(httpd_req_t *req)
 
     cJSON_AddStringToObject(root, "boot_id", snapshot.bootId);
     cJSON_AddNumberToObject(root, "threshold_ms", (double)snapshot.thresholdMs);
+    // Remaining time to the planned start, computed now: the stored value is a deadline.
+    const int64_t nextStartInMs = snapshot.nextStartAtUs > 0 ? (snapshot.nextStartAtUs - esp_timer_get_time()) / 1000 : -1;
+    cJSON_AddNumberToObject(root, "next_start_in_ms", (double)(nextStartInMs < 0 ? -1 : nextStartInMs));
     cJSON_AddItemToObject(root, "valid_readings", cJSON_CreateNull()); // software acceptance is not reading accuracy
 
     cJSON *counters = cJSON_CreateObject();

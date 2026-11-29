@@ -36,6 +36,7 @@ failed and how far apart the actual camera captures were.
 {
   "boot_id": "9f2c...d41a",
   "threshold_ms": 30000,
+  "next_start_in_ms": 21535,
   "valid_readings": null,
   "counters": {
     "attempts": 42,
@@ -75,6 +76,8 @@ failed and how far apart the actual camera captures were.
   keeps a monotonic slot cadence: a 35 s cycle on a 30 s interval skips the slot at second 30 and runs at
   second 60 instead of starting back-to-back catch-up runs. A manual `/cycle_start` re-anchors the cadence.
 * `capture.interval_ms` is `0` when there is no evidence (first capture after boot, or no capture at all).
+* `next_start_in_ms` is the remaining time to the planned start of the next automatic cycle, computed when the
+  request is answered; `-1` means no slot is pending (cycle running, manual mode or autostart off).
 * `history` holds the last eight finished cycles, oldest first, so a client does not have to poll for a trend:
   `end_us`, `duration_ms`, `capture_interval_ms` and `accepted` per entry. `history` is empty until the first
   cycle finishes.
