@@ -23,6 +23,7 @@
 #include "connect_wlan.h"
 #include "psram.h"
 #include "CImageMod.h"
+#include "CycleTelemetry.h"
 
 #ifdef ENABLE_MQTT
 #include "interface_mqtt.h"
@@ -42,6 +43,13 @@ static bool manualFlowStart = false;
 static long automaticProcessInterval = 0;
 static int cycleCounter = 0;
 static int processingTime = 0;
+
+// Planned start of the next automatic cycle (esp_timer us). 0 = (re)anchor on the
+// next cycle start, e.g. after boot, configuration reload or a manual trigger.
+static int64_t nextAutoSlotUs = 0;
+// Result of the image evaluation stage of the running cycle, reported as accepted
+// in the cycle telemetry.
+static bool cycleImageEvaluationOk = false;
 
 
 bool doInit(void)
@@ -977,6 +985,7 @@ void task_autodoFlow(void *pvParameter)
         else if (taskAutoFlowState == FLOW_TASK_STATE_INIT) {
             LogFile.writeToFile(ESP_LOG_INFO, TAG, "Process state: " + std::string(FLOW_INIT));
             flowctrl.setActualProcessState(std::string(FLOW_INIT));
+            nextAutoSlotUs = 0; // re-anchor the automatic cadence after a reinit
 
             if (!doInit()) {
                 LogFile.writeToFile(ESP_LOG_ERROR, TAG, "Process state: " + std::string(FLOW_INIT_FAILED));
@@ -1091,8 +1100,13 @@ void task_autodoFlow(void *pvParameter)
             LogFile.writeToFile(ESP_LOG_INFO, TAG, "Cycle #" + std::to_string(++cycleCounter) + " started");
             cycleStartTime = getUptime();
             cycleStartActualTime = esp_timer_get_time();
+            CycleTelemetry::getInstance().beginCycle(cycleStartActualTime);
 
-            if (flowctrl.doFlowImageEvaluation(getCurrentTimeString(DEFAULT_TIME_FORMAT))) {
+            int64_t stageStartUs = esp_timer_get_time();
+            cycleImageEvaluationOk = flowctrl.doFlowImageEvaluation(getCurrentTimeString(DEFAULT_TIME_FORMAT));
+            CycleTelemetry::getInstance().stageDone(0, "image_evaluation", stageStartUs, cycleImageEvaluationOk);
+
+            if (cycleImageEvaluationOk) {
                 LogFile.writeToFile(ESP_LOG_INFO, TAG,
                                     "Image evaluation completed (" + std::to_string(getUptime() - cycleStartTime) + "s)");
             }
@@ -1106,14 +1120,18 @@ void task_autodoFlow(void *pvParameter)
         // PUBLISH DATA / RESULTS
         // ********************************************
         else if (taskAutoFlowState == FLOW_TASK_STATE_PUBLISH_DATA) {
+            bool publishOk = true;
+            int64_t stageStartUs = esp_timer_get_time();
             if (getNetworkConnectionState()) { // Skip pusblishing services if network connection is not connected or suspended
-                if (!flowctrl.doFlowPublishData(getCurrentTimeString(DEFAULT_TIME_FORMAT))) {
+                publishOk = flowctrl.doFlowPublishData(getCurrentTimeString(DEFAULT_TIME_FORMAT));
+                if (!publishOk) {
                     LogFile.writeToFile(ESP_LOG_ERROR, TAG, "Publish data: Process error occured");
                 }
             }
             else {
                 LogFile.writeToFile(ESP_LOG_DEBUG, TAG, "No network connection, skip publishing services");
             }
+            CycleTelemetry::getInstance().stageDone(1, "publish_data", stageStartUs, publishOk);
             taskAutoFlowState = FLOW_TASK_STATE_ADDITIONAL_TASKS; // Continue with TASKS after FLOW FINISHED
         }
 
@@ -1121,6 +1139,7 @@ void task_autodoFlow(void *pvParameter)
         // Process further tasks after image is fully processed and results are published
         // ********************************************
         else if (taskAutoFlowState == FLOW_TASK_STATE_ADDITIONAL_TASKS) {
+            int64_t stageStartUs = esp_timer_get_time();
             // Post process handling (if neccessary)
             // ********************************************
             if (flowctrl.flowStateEventOccurred()) {
@@ -1159,6 +1178,9 @@ void task_autodoFlow(void *pvParameter)
             LogFile.writeToFile(ESP_LOG_DEBUG, TAG, "WIFI Signal (RSSI): " + std::to_string(getWifiRssi()) + "dBm");
 
             processingTime = (int)(getUptime() - cycleStartTime);
+            CycleTelemetry::getInstance().stageDone(2, "additional_tasks", stageStartUs, true);
+            CycleTelemetry::getInstance().finishCycle(cycleStartActualTime, esp_timer_get_time(), cycleImageEvaluationOk,
+                                                      cameraCtrl.getLastCaptureUs());
             // Cycle finished -> Logfile
             LogFile.writeToFile(ESP_LOG_INFO, TAG,
                                 "Cycle #" + std::to_string(cycleCounter) + " completed (" + std::to_string(processingTime) + "s)");
@@ -1199,6 +1221,7 @@ void task_autodoFlow(void *pvParameter)
                 manualFlowStart = false;
                 if (flowctrl.isAutoStart()) {
                     LogFile.writeToFile(ESP_LOG_INFO, TAG, "Start process (manual trigger)");
+                    nextAutoSlotUs = 0; // manual run re-anchors the automatic cadence
                     taskAutoFlowState = FLOW_TASK_STATE_IMG_PROCESSING; // Continue with next "FLOW PROCESSING" cycle"
                 }
                 else {
@@ -1225,9 +1248,26 @@ void task_autodoFlow(void *pvParameter)
             // ********************************************
             suspendWifiConnection();
 
-            int64_t processIntervalDeltaTime = (esp_timer_get_time() - cycleStartActualTime) / 1000;
-            if (automaticProcessInterval > processIntervalDeltaTime) {
-                vTaskDelay((automaticProcessInterval - processIntervalDeltaTime) / portTICK_PERIOD_MS);
+            int64_t intervalUs = (int64_t)automaticProcessInterval * 1000;
+            int64_t nowUs = esp_timer_get_time();
+            if (nextAutoSlotUs == 0 && intervalUs > 0) {
+                nextAutoSlotUs = cycleStartActualTime + intervalUs; // anchor on the cycle that just finished
+            }
+
+            // Monotonic start slots: a cycle that overruns its interval skips the
+            // elapsed slots instead of starting back-to-back catch-up runs.
+            uint32_t missedSlots = 0;
+            while (intervalUs > 0 && nowUs > nextAutoSlotUs) {
+                nextAutoSlotUs += intervalUs;
+                missedSlots++;
+            }
+            CycleTelemetry::getInstance().countMissedSlots(missedSlots);
+
+            if (nextAutoSlotUs > nowUs) {
+                vTaskDelay(pdMS_TO_TICKS((nextAutoSlotUs - nowUs) / 1000));
+            }
+            if (intervalUs > 0) {
+                nextAutoSlotUs += intervalUs; // slot consumed, plan the following one
             }
 
             // Check if reload config is triggered by REST API
@@ -1241,6 +1281,7 @@ void task_autodoFlow(void *pvParameter)
             else if (manualFlowStart) {
                 manualFlowStart = false;
                 LogFile.writeToFile(ESP_LOG_INFO, TAG, "Start process (manual trigger)");
+                nextAutoSlotUs = 0;                                // manual run re-anchors the automatic cadence
                 taskAutoFlowState = FLOW_TASK_STATE_IMG_PROCESSING; // Continue with next "FLOW PROCESSING" cycle"
             }
             else {
@@ -1304,6 +1345,66 @@ void deleteMainFlowTask()
 }
 
 
+// /cycle_timing: monotonic cycle diagnostics. See CycleTelemetry.h for what the
+// timestamps mean (esp_timer, not camera DMA time, not wall clock).
+esp_err_t handler_cycle_timing(httpd_req_t *req)
+{
+    CycleTelemetrySnapshot snapshot = CycleTelemetry::getInstance().snapshot();
+
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    cJSON_AddStringToObject(root, "boot_id", snapshot.bootId);
+    cJSON_AddNumberToObject(root, "threshold_ms", (double)snapshot.thresholdMs);
+    cJSON_AddItemToObject(root, "valid_readings", cJSON_CreateNull()); // software acceptance is not reading accuracy
+
+    cJSON *counters = cJSON_CreateObject();
+    cJSON_AddNumberToObject(counters, "attempts", (double)snapshot.attempts);
+    cJSON_AddNumberToObject(counters, "completed", (double)snapshot.completed);
+    cJSON_AddNumberToObject(counters, "failed", (double)snapshot.failed);
+    cJSON_AddNumberToObject(counters, "over_threshold", (double)snapshot.overThreshold);
+    cJSON_AddNumberToObject(counters, "missed_schedule_slots", (double)snapshot.missedSlots);
+    cJSON_AddItemToObject(root, "counters", counters);
+
+    cJSON *last = cJSON_CreateObject();
+    cJSON_AddNumberToObject(last, "start_us", (double)snapshot.last.startUs);
+    cJSON_AddNumberToObject(last, "end_us", (double)snapshot.last.endUs);
+    cJSON_AddNumberToObject(last, "duration_ms", (double)snapshot.last.durationMs);
+    cJSON_AddBoolToObject(last, "accepted", snapshot.last.accepted);
+
+    cJSON *stages = cJSON_CreateArray();
+    for (int i = 0; i < CYCLE_TELEMETRY_STAGES; i++) {
+        cJSON *stage = cJSON_CreateObject();
+        cJSON_AddStringToObject(stage, "name", snapshot.last.stageName[i]);
+        cJSON_AddNumberToObject(stage, "duration_ms", (double)snapshot.last.stageMs[i]);
+        cJSON_AddStringToObject(stage, "result", snapshot.last.stageOk[i] ? "ok" : "failed");
+        cJSON_AddItemToArray(stages, stage);
+    }
+    cJSON_AddItemToObject(last, "stages", stages);
+
+    cJSON *capture = cJSON_CreateObject();
+    cJSON_AddNumberToObject(capture, "last_us", (double)snapshot.last.captureUs);
+    cJSON_AddNumberToObject(capture, "interval_ms", (double)snapshot.last.captureIntervalMs);
+    cJSON_AddItemToObject(last, "capture", capture);
+    cJSON_AddItemToObject(root, "last", last);
+
+    char *out = cJSON_PrintUnformatted(root);
+    if (out == NULL) {
+        cJSON_Delete(root);
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, out);
+    cJSON_free(out);
+    cJSON_Delete(root);
+    return ESP_OK;
+}
+
+
 void registerMainFlowTaskUri(httpd_handle_t server)
 {
     ESP_LOGI(TAG, "Registering URI handlers");
@@ -1333,6 +1434,11 @@ void registerMainFlowTaskUri(httpd_handle_t server)
 
     camuri.uri = "/recognition_details";
     camuri.handler = HTTP_AUTH(handler_recognition_details);
+    camuri.user_ctx = NULL;
+    httpd_register_uri_handler(server, &camuri);
+
+    camuri.uri = "/cycle_timing";
+    camuri.handler = HTTP_AUTH(handler_cycle_timing);
     camuri.user_ctx = NULL;
     httpd_register_uri_handler(server, &camuri);
 }

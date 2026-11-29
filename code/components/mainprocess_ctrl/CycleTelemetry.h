@@ -1,0 +1,176 @@
+#ifndef CYCLETELEMETRY_H
+#define CYCLETELEMETRY_H
+
+// Monotonic diagnostics for the automatic flow, served as /cycle_timing.
+//
+// All times are esp_timer microseconds since boot: they mark the cycle and the
+// capture request, not the camera DMA buffer and not wall clock. Counters reset on
+// reboot; bootId exists so a collector never mixes samples of different boots.
+// Values describe software acceptance and cadence, not reading accuracy.
+
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <esp_timer.h>
+#include <esp_random.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+
+#define CYCLE_TELEMETRY_STAGES 3
+#define CYCLE_TELEMETRY_STAGE_NAME_LEN 24
+
+struct CycleTelemetryLastCycle {
+    int64_t startUs;
+    int64_t endUs;
+    int64_t durationMs;
+    bool accepted;
+    int64_t captureUs;       // capture request of this cycle, 0 = no evidence
+    int64_t captureIntervalMs; // to the previous capture, 0 = no evidence
+    char stageName[CYCLE_TELEMETRY_STAGES][CYCLE_TELEMETRY_STAGE_NAME_LEN];
+    int64_t stageMs[CYCLE_TELEMETRY_STAGES];
+    bool stageOk[CYCLE_TELEMETRY_STAGES];
+};
+
+struct CycleTelemetrySnapshot {
+    char bootId[33];
+    uint32_t attempts;
+    uint32_t completed;
+    uint32_t failed;
+    uint32_t overThreshold;    // cycles above CYCLE_TELEMETRY_THRESHOLD_MS
+    uint32_t missedSlots;      // automatic start slots that elapsed without a run
+    int64_t thresholdMs;
+    CycleTelemetryLastCycle last;
+};
+
+#define CYCLE_TELEMETRY_THRESHOLD_MS 30000
+
+class CycleTelemetry {
+  public:
+    static CycleTelemetry &getInstance()
+    {
+        static CycleTelemetry instance;
+        return instance;
+    }
+
+    void beginCycle(int64_t startUs)
+    {
+        lock();
+        data.attempts++;
+        for (int i = 0; i < CYCLE_TELEMETRY_STAGES; i++) {
+            currentStageMs[i] = 0;
+            currentStageOk[i] = false;
+        }
+        unlock();
+    }
+
+    void stageDone(int index, const char *name, int64_t startUs, bool ok)
+    {
+        if (index < 0 || index >= CYCLE_TELEMETRY_STAGES) {
+            return;
+        }
+        lock();
+        int64_t durationMs = (esp_timer_get_time() - startUs) / 1000;
+        currentStageMs[index] = durationMs;
+        currentStageOk[index] = ok;
+        if (name != NULL) {
+            strncpy(currentStageName[index], name, CYCLE_TELEMETRY_STAGE_NAME_LEN - 1);
+            currentStageName[index][CYCLE_TELEMETRY_STAGE_NAME_LEN - 1] = '\0';
+        }
+        unlock();
+    }
+
+    // captureUs: capture request time of this cycle (0 = no capture evidence).
+    void finishCycle(int64_t startUs, int64_t endUs, bool accepted, int64_t captureUs)
+    {
+        lock();
+        data.last.startUs = startUs;
+        data.last.endUs = endUs;
+        data.last.durationMs = (endUs - startUs) / 1000;
+        data.last.accepted = accepted;
+        data.last.captureIntervalMs = 0;
+        if (captureUs > 0) {
+            data.last.captureUs = captureUs;
+            if (lastCaptureUs > 0 && captureUs > lastCaptureUs) {
+                data.last.captureIntervalMs = (captureUs - lastCaptureUs) / 1000;
+            }
+            lastCaptureUs = captureUs;
+        }
+        else {
+            data.last.captureUs = 0;
+        }
+        for (int i = 0; i < CYCLE_TELEMETRY_STAGES; i++) {
+            data.last.stageMs[i] = currentStageMs[i];
+            data.last.stageOk[i] = currentStageOk[i];
+            strncpy(data.last.stageName[i], currentStageName[i], CYCLE_TELEMETRY_STAGE_NAME_LEN - 1);
+            data.last.stageName[i][CYCLE_TELEMETRY_STAGE_NAME_LEN - 1] = '\0';
+        }
+        if (accepted) {
+            data.completed++;
+        }
+        else {
+            data.failed++;
+        }
+        if (data.last.durationMs > data.thresholdMs) {
+            data.overThreshold++;
+        }
+        unlock();
+    }
+
+    void countMissedSlots(uint32_t count)
+    {
+        if (count == 0) {
+            return;
+        }
+        lock();
+        data.missedSlots += count;
+        unlock();
+    }
+
+    CycleTelemetrySnapshot snapshot()
+    {
+        lock();
+        CycleTelemetrySnapshot copy = data;
+        unlock();
+        return copy;
+    }
+
+  private:
+    CycleTelemetry()
+    {
+        memset(&data, 0, sizeof(data));
+        data.thresholdMs = CYCLE_TELEMETRY_THRESHOLD_MS;
+        uint8_t id[16];
+        esp_fill_random(id, sizeof(id));
+        for (int i = 0; i < 16; i++) {
+            snprintf(&data.bootId[i * 2], 3, "%02x", id[i]);
+        }
+        data.bootId[32] = '\0';
+        lastCaptureUs = 0;
+        mutex = xSemaphoreCreateMutex();
+    }
+
+    void lock()
+    {
+        if (mutex != NULL) {
+            xSemaphoreTake(mutex, portMAX_DELAY);
+        }
+    }
+
+    void unlock()
+    {
+        if (mutex != NULL) {
+            xSemaphoreGive(mutex);
+        }
+    }
+
+    SemaphoreHandle_t mutex = NULL;
+    CycleTelemetrySnapshot data;
+    int64_t lastCaptureUs;
+    int64_t currentStageMs[CYCLE_TELEMETRY_STAGES];
+    bool currentStageOk[CYCLE_TELEMETRY_STAGES];
+    char currentStageName[CYCLE_TELEMETRY_STAGES][CYCLE_TELEMETRY_STAGE_NAME_LEN] = {"image_evaluation", "publish_data",
+                                                                                   "additional_tasks"};
+};
+
+#endif // CYCLETELEMETRY_H

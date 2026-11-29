@@ -207,6 +207,12 @@ Gotchas:
 
 ## Home Assistant (custom integration, polling, no MQTT)
 
+**The HA REST API is the primary communication path of this device.** Anything adopted
+from upstream or from the AIEdge fork (MQTT topics, Domoticz, webhook, InfluxDB,
+Prometheus, a companion app) is an additive consumer and never the source of truth:
+readings, status and commands keep flowing through `/process_data`, `/info` and the
+HA integration. Decided 2026-11-29, see `AIEDGE-UEBERNAHME.md`.
+
 One HA device "Wasserzähler" owns every entity; the source of truth is the small custom
 integration in this repo: `ha/custom_components/ai_on_the_edge/`. It polls
 `/process_data` and `/info` over the device's REST API (Basic auth, default 60 s) and

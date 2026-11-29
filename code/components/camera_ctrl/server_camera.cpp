@@ -131,6 +131,11 @@ esp_err_t handler_camera(httpd_req_t *req)
             if (retVal == ESP_OK) {
                 httpd_resp_sendstr(req, "001: Capture to file successful");
             }
+            else if (retVal == ESP_ERR_TIMEOUT) {
+                httpd_resp_set_status(req, "503 Service Unavailable");
+                httpd_resp_set_hdr(req, "Retry-After", "5");
+                httpd_resp_sendstr(req, "E91: Camera busy, retry later");
+            }
         }
         else {
             retVal = cameraCtrl.captureToHTTP(req, &paramCamera, &paramFlashlight);

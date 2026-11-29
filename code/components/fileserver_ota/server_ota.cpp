@@ -19,6 +19,7 @@
 #include <esp_app_format.h>
 #include <esp_http_client.h>
 #include <esp_crt_bundle.h>
+#include <esp_vfs_fat.h>
 #include <cJSON.h>
 #include "miniz.h"
 
@@ -842,6 +843,31 @@ static bool otaHttpOpenPackage(esp_http_client_handle_t httpClient, int &httpSta
 }
 
 
+// Refuses an update when the card cannot hold the package plus its extracted
+// contents. The required bytes are a conservative estimate, not a measurement.
+static bool otaCheckFreeSpace(int64_t packageBytes)
+{
+    uint64_t totalBytes = 0;
+    uint64_t freeBytes = 0;
+    if (esp_vfs_fat_info("/sdcard", &totalBytes, &freeBytes) != ESP_OK) {
+        LogFile.writeToFile(ESP_LOG_WARN, TAG, "OTA download: SD card space check unavailable");
+        return true; // an unavailable check must not block the update
+    }
+
+    int64_t requiredBytes = packageBytes * 2 + 1024 * 1024;
+    if ((int64_t)freeBytes < requiredBytes) {
+        otaPullError = "insufficient SD space (" + std::to_string(freeBytes / 1024) + " KB free, " +
+                       std::to_string(requiredBytes / 1024) + " KB required)";
+        LogFile.writeToFile(ESP_LOG_ERROR, TAG, "OTA download: " + otaPullError);
+        return false;
+    }
+
+    LogFile.writeToFile(ESP_LOG_DEBUG, TAG, "OTA download: SD space check passed (" + std::to_string(freeBytes / 1024) +
+                                                 " KB free, " + std::to_string(requiredBytes / 1024) + " KB required)");
+    return true;
+}
+
+
 // Streams the release package into the OTA staging directory
 static bool otaDownloadPackage(const std::string &url)
 {
@@ -888,6 +914,9 @@ static bool otaDownloadPackage(const std::string &url)
         else if (contentLength <= 0 || contentLength > MAX_FILE_SIZE) {
             LogFile.writeToFile(ESP_LOG_ERROR, TAG, "OTA download: Invalid package size");
             otaPullError = "invalid package size";
+        }
+        else if (!otaCheckFreeSpace(contentLength)) {
+            // nothing written yet: refuse instead of failing half-way with a full card
         }
         else {
             file = fopen(FILE_OTA_STAGED_PACKAGE, "wb");
@@ -961,6 +990,14 @@ static void taskOtaPull(void *pvParameter)
             return;
         }
         LogFile.writeToFile(ESP_LOG_INFO, TAG, "OTA pull: Resolved latest release " + tag);
+
+        // Refuse before the download starts when the known asset cannot fit.
+        if (assetSize > 0 && !otaCheckFreeSpace((int64_t)assetSize)) {
+            setOtaPullStatus("failed: " + otaPullError);
+            otaPullActive = false;
+            vTaskDelete(NULL);
+            return;
+        }
     }
 
     if (!otaDownloadPackage(url)) {

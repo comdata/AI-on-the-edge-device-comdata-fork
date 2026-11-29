@@ -37,6 +37,8 @@ class ClassControlCamera
     bool demoMode;
     std::vector<std::string> demoFiles;
 
+    int64_t lastCaptureUs = 0;
+
     void skipFrames(uint8_t n = 10);
     void powerCycle(void);
 
@@ -76,6 +78,10 @@ class ClassControlCamera
     esp_err_t captureToHTTP(httpd_req_t *_req, CfgData::SectionTakeImage::Camera *_paramCameraTemp = NULL,
                             CfgData::SectionTakeImage::Flashlight *_paramFlashlightTemp = NULL);
     esp_err_t captureToStream(httpd_req_t *_req, bool _flashlightOn);
+
+    // esp_timer time of the last successful recognition capture request (0 = none).
+    // Marks when the image was requested, not the camera DMA buffer time.
+    int64_t getLastCaptureUs(void);
 
     bool initFlashlight(void);
     esp_err_t setFlashlightParameter(const CfgData::SectionTakeImage::Flashlight *_paramFlashlight = NULL);
