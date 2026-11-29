@@ -613,8 +613,9 @@ function loadImage(url, altUrl) {
 /* ========================================================================== */
 
 /* English is the source language: the HTML keeps English texts and this file
- * swaps them for the language chosen in the menu. Texts without a translation
- * stay English, so a new page never breaks by a missing entry.
+ * swaps them for the language chosen in the menu, or the browser language when
+ * none was chosen yet. Texts without a translation stay English, so a new page
+ * never breaks by a missing entry.
  * Storage mirrors the theme switch (localStorage + cookie).
  */
 const I18N_SOURCES = { de: 'i18n.de.js' };
@@ -643,6 +644,8 @@ function getLanguage() {
   if (!i18nKnown(lang)) {
     try { lang = document.cookie.match(/(?:^|; )lang=([a-z]{2})/)?.[1]; } catch (e) { }
   }
+  // No stored choice yet: start in the browser language, not in English
+  if (!i18nKnown(lang)) lang = (navigator.language || '').slice(0, 2).toLowerCase();
   return i18nKnown(lang) ? lang : 'en';
 }
 
