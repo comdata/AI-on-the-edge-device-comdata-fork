@@ -19,6 +19,7 @@
 #include "gpioControl.h"
 #include "webserver.h"
 #include "server_file.h"
+#include "server_ota.h"
 #include "network_main.h"
 #include "connect_wlan.h"
 #include "psram.h"
@@ -1299,6 +1300,39 @@ void task_autodoFlow(void *pvParameter)
 }
 
 
+// A hung flow task (camera or driver stall) produces neither readings nor log entries.
+// A small supervisor restarts the device when no cycle finished for a long time.
+// Autostart has to be on and a cycle has to have run once, so setup and manual mode
+// are never touched.
+static void taskFlowSupervisor(void *pvParameter)
+{
+    constexpr int64_t stallLimitUs = 20 * 60 * 1000000LL;
+
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(60000));
+
+        if (!flowctrl.isAutoStart()) {
+            continue;
+        }
+
+        const CycleTelemetrySnapshot telemetry = CycleTelemetry::getInstance().snapshot();
+        if (telemetry.attempts == 0 || telemetry.last.endUs == 0) {
+            continue; // initialization or first cycle still running
+        }
+
+        const int64_t stalledUs = esp_timer_get_time() - telemetry.last.endUs;
+        if (stalledUs < stallLimitUs) {
+            continue;
+        }
+
+        LogFile.writeToFile(ESP_LOG_ERROR, TAG,
+                            "No cycle finished for " + std::to_string(stalledUs / 1000000) + " s, restarting");
+        vTaskDelay(pdMS_TO_TICKS(2000));
+        doReboot();
+    }
+}
+
+
 void createMainFlowTask()
 {
 #ifdef DEBUG_DETAIL_ON
@@ -1315,6 +1349,9 @@ void createMainFlowTask()
         LogFile.writeHeapInfo("CreateFlowTask: Failed to create task");
         flowctrl.setActualProcessState(std::string(FLOW_FLOW_TASK_FAILED));
         flowctrl.setFlowStateError();
+    }
+    else if (xTaskCreate(&taskFlowSupervisor, "taskFlowSupervisor", 4096, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS) {
+        LogFile.writeToFile(ESP_LOG_WARN, TAG, "Failed to create taskFlowSupervisor");
     }
 
 #ifdef DEBUG_DETAIL_ON

@@ -49,6 +49,10 @@ tflite-Kompilierung den Container per OOM killt), Paket
   samt ROI-Name; gezählt als `visibility_warnings` in `/cycle_timing` und auf der Diagnose-Seite. Bewusst **ohne**
   Ablehnung der Ablesung – der Zähler läuft produktiv. Host-Test `code/test/host/test_roi_visibility.py` belegt
   die Erkennung (uniform/schwarz/weiß/strukturiert), am Gerät bleibt der Zähler nach mehreren Zyklen bei 0.
+- **Stall-Aufsicht** — ein kleiner Supervisor-Task startet das Gerät neu, wenn bei aktivem Autostart 20 Minuten
+  lang kein Zyklus abgeschlossen wurde (hängender Kamera-/Treiberpfad). Setup-Modus, manueller Betrieb und der
+  Start vor dem ersten Zyklus sind ausgenommen; im Normalbetrieb greift er nie ein (am Gerät geprüft: kein
+  Eintrag, Health-Gate grün). Der Auslösepfad selbst ist ohne künstlich herbeigeführten Hänger nicht geprüft.
 - **B2** — HTTP-Kamerazugriffe (`/camera?task=capture`, `?task=stream`, Dateiaufnahme) warten nur noch 500 ms auf
   den Kamera-Mutex und antworten dann `503` mit `Retry-After: 5` statt den Webserver für einen ganzen Zyklus zu
   blockieren. Der Erkennungspfad wartet weiter unbegrenzt.
