@@ -67,7 +67,9 @@ Read-only view of the update state. It changes nothing and never triggers an upd
   "free_heap": 1648246,
   "staged_package": false,
   "html_version": "feat/example-abc1234",
-  "version_match": true
+  "version_match": true,
+  "cycles_completed": 3,
+  "update_healthy": true
 }
 ```
 
@@ -78,6 +80,7 @@ Read-only view of the update state. It changes nothing and never triggers an upd
 | `reset_reason` | Why the device started last: `power_on`, `software`, `panic`, `task_watchdog`, `brownout`, … |
 | `staged_package` | `true` while a downloaded or uploaded package still waits in `/.ota_staged`; it is processed again on the next boot |
 | `html_version`, `version_match` | Version of the WebUI on the SD card and whether it equals the firmware version; `false` means an update installed the firmware but not its assets |
+| `cycles_completed`, `update_healthy` | Full cycles since boot and the health gate after an update: healthy means the versions match, at least one cycle ran and the last start was not a panic, watchdog or brownout. A report, not a rollback decision |
 | `staged_package_size`, `staged_html_version` | Only present while a package waits |
 
 Use it after a deployment to confirm the new firmware and WebUI are in place and that no package is left behind.

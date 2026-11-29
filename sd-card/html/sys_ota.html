@@ -147,6 +147,10 @@
             <span>WebUI version:</span>
             <span id="health_html_version" class="badge-board">Unknown</span>
           </div>
+          <div class="info-block">
+            <span>Update health:</span>
+            <span id="health_state" class="badge-board">Unknown</span>
+          </div>
           <div id="healthVersionMismatch" class="info-box" style="display: none; border-left-color: var(--warning)">
             <strong>Warning: </strong>Firmware and WebUI versions differ. An update did not install its assets; install the
             same package again.
@@ -502,6 +506,9 @@
         ? 'Waiting: ' + (health.staged_html_version || 'unknown version')
         : 'None';
       document.getElementById('health_html_version').textContent = health.html_version || 'unknown';
+      document.getElementById('health_state').textContent = health.update_healthy
+        ? 'Healthy (' + (health.cycles_completed || 0) + ' cycles)'
+        : 'Not verified yet or degraded';
       document.getElementById('healthVersionMismatch').style.display = health.version_match === false ? 'block' : 'none';
     }
 

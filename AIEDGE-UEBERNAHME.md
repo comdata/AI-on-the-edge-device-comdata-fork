@@ -68,7 +68,9 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **B6-Grundlage** — `GET /ota_health` meldet zusätzlich `html_version` und `version_match`; die OTA-Seite warnt,
   wenn Firmware und WebUI auseinanderlaufen (das Fehlerbild „neue Firmware, alte Oberfläche"). Beide Zweige am
   Gerät belegt: normal `true`, nach dem Schreiben einer abweichenden `/html/version.txt` `false`, nach dem
-  Zurückschreiben wieder `true`. Und `GET /ota_health` liefert schreibfrei, was läuft und wie der letzte Start endete:
+  Zurückschreiben wieder `true`. Dazu ein Health-Gate `update_healthy`: Versionen gleich, mindestens ein
+  vollständiger Zyklus gelaufen und der letzte Start kein Panic/Watchdog/Brownout – am Gerät beide Zweige
+  belegt (manipulierte Version → `false`, zurückgesetzt → `true`). Und `GET /ota_health` liefert schreibfrei, was läuft und wie der letzte Start endete:
   Firmware-Version, laufende Partition, `image_state`, `reset_reason`, Uptime, freier Heap, ob ein Staging-Paket
   wartet und welche HTML-Version darin steckt. Damit ist ein Deployment nachprüfbar (Doku: `docs/API/REST/ota.md`).
 - **B5** — OTA prüft vor dem Schreiben (und, wenn die Asset-Größe bekannt ist, vor dem Download) den freien

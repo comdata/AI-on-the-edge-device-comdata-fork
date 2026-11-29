@@ -36,6 +36,7 @@
 #include "ClassControlCamera.h"
 #include "network_main.h"
 #include "ClassLogFile.h"
+#include "CycleTelemetry.h"
 #include "helper.h"
 #include "system.h"
 #include "statusled.h"
@@ -1370,9 +1371,19 @@ esp_err_t handler_ota_health(httpd_req_t *req)
         cJSON_AddStringToObject(root, "image_state", "unknown");
     }
 
-    cJSON_AddStringToObject(root, "reset_reason", resetReasonName(esp_reset_reason()));
+    const esp_reset_reason_t resetReason = esp_reset_reason();
+    cJSON_AddStringToObject(root, "reset_reason", resetReasonName(resetReason));
     cJSON_AddNumberToObject(root, "uptime_s", (double)getUptime());
     cJSON_AddNumberToObject(root, "free_heap", (double)esp_get_free_heap_size());
+
+    // Health gate after an update: the new firmware has to run a full cycle, keep its
+    // assets and start without a crash reason. It is a report, not a rollback decision.
+    const CycleTelemetrySnapshot telemetry = CycleTelemetry::getInstance().snapshot();
+    const bool crashReset = resetReason == ESP_RST_PANIC || resetReason == ESP_RST_INT_WDT ||
+                            resetReason == ESP_RST_TASK_WDT || resetReason == ESP_RST_WDT || resetReason == ESP_RST_BROWNOUT;
+    const bool versionOk = webUiVersion == getFwVersion();
+    cJSON_AddNumberToObject(root, "cycles_completed", (double)telemetry.completed);
+    cJSON_AddBoolToObject(root, "update_healthy", versionOk && telemetry.completed > 0 && !crashReset);
 
     const bool staged = fileExists(FILE_OTA_STAGED_PACKAGE);
     cJSON_AddBoolToObject(root, "staged_package", staged);

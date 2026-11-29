@@ -554,6 +554,7 @@ window.I18N_DICT = {
   "Free heap:": "Freier Heap:",
   "Staged package:": "Bereitliegendes Paket:",
   "WebUI version:": "WebUI-Version:",
+  "Update health:": "Update-Zustand:",
   "A staged package is processed again after the next restart. With the legacy bootloader the image state stays \"new\", because firmware rollback is not supported.": "Ein bereitliegendes Paket wird nach dem nächsten Neustart erneut verarbeitet. Mit dem Legacy-Bootloader bleibt der Abbild-Zustand \"new\", weil kein Firmware-Rollback unterstützt wird.",
   "Total": "Gesamt",
   "Fallback Value?": "Fallback-Wert?",
