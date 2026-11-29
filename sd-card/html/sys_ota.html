@@ -143,6 +143,14 @@
             <span>Staged package:</span>
             <span id="health_staged" class="badge-board">Unknown</span>
           </div>
+          <div class="info-block">
+            <span>WebUI version:</span>
+            <span id="health_html_version" class="badge-board">Unknown</span>
+          </div>
+          <div id="healthVersionMismatch" class="info-box" style="display: none; border-left-color: var(--warning)">
+            <strong>Warning: </strong>Firmware and WebUI versions differ. An update did not install its assets; install the
+            same package again.
+          </div>
           <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 10px">
             A staged package is processed again after the next restart. With the legacy bootloader the image state stays
             "new", because firmware rollback is not supported.
@@ -493,6 +501,8 @@
       document.getElementById('health_staged').textContent = health.staged_package
         ? 'Waiting: ' + (health.staged_html_version || 'unknown version')
         : 'None';
+      document.getElementById('health_html_version').textContent = health.html_version || 'unknown';
+      document.getElementById('healthVersionMismatch').style.display = health.version_match === false ? 'block' : 'none';
     }
 
     // ------------------------------------------------------------------------------

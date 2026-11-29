@@ -1353,6 +1353,12 @@ esp_err_t handler_ota_health(httpd_req_t *req)
 
     cJSON_AddStringToObject(root, "firmware_version", getFwVersion().c_str());
 
+    // A failed asset install leaves a new firmware with the old WebUI; that mismatch is
+    // the reason this pair is reported and compared here.
+    const std::string webUiVersion = getWebUiVersion();
+    cJSON_AddStringToObject(root, "html_version", webUiVersion.c_str());
+    cJSON_AddBoolToObject(root, "version_match", webUiVersion == getFwVersion());
+
     const esp_partition_t *running = esp_ota_get_running_partition();
     cJSON_AddStringToObject(root, "running_partition", running ? running->label : "unknown");
 
