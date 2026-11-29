@@ -69,4 +69,5 @@ failed and how far apart the actual camera captures were.
 ---
 
 > **Tip**: This endpoint is meant for cadence and failure analysis. For the reading itself use
-> [/process_data](process_data.md); for history use [/data](data.md).
+> [/process_data](process_data.md); for history use [/data](data.md). The WebUI shows the same data under
+> *System → Cycle Timing* (`sys_cycle_timing.html`).

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en" xml:lang="en">
+
+<head>
+  <title>Cycle Timing</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <script>
+    // Theme Control
+    (function () {
+      let theme;
+      try { theme = localStorage.getItem('theme'); } catch (e) { }
+      if (theme !== 'light' && theme !== 'dark') {
+        try { theme = document.cookie.match(/(?:^|; )theme=(light|dark)/)?.[1]; } catch (e) { }
+        if (!theme) theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.classList.remove('light', 'dark');
+      document.documentElement.classList.add(theme);
+    })();
+  </script>
+
+  <link rel="stylesheet" href="style-iframe.css?v=$COMMIT_HASH" />
+  <link href="firework.css?v=$COMMIT_HASH" rel="stylesheet" />
+
+  <style>
+    .card-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .card-table tr td {
+      padding: 8px 16px;
+      font-size: 1rem;
+      color: var(--text-main);
+    }
+
+    .label {
+      width: 45%;
+      color: var(--text-secondary);
+    }
+
+    .val {
+      width: 55%;
+      text-align: left;
+      word-break: break-word;
+    }
+
+    @media screen and (min-width: 721px) {
+      .label { width: 300px; }
+      .val { width: auto; }
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 0 16px 12px 16px;
+    }
+
+    .hint {
+      padding: 0 16px 12px 16px;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="main">
+    <div class="content">
+      <div class="card">
+        <div class="card-header">Cycle Timing</div>
+        <div class="card-body">
+          <div class="toolbar">
+            <button class="button" id="refreshButton" onclick="loadCycleTiming()">Refresh</button>
+            <label class="checkbox" style="margin: 0">
+              <input type="checkbox" id="autoRefresh" onchange="scheduleAutoRefresh()" />
+              <span>Auto refresh (10 s)</span>
+            </label>
+            <output id="updated" style="color: var(--text-secondary)"></output>
+          </div>
+          <p class="hint">
+            Monotonic esp_timer values since boot, not wall clock. Counters reset on restart; a different boot id means
+            the samples cannot be compared. Software acceptance is not reading accuracy.
+          </p>
+          <table class="card-table">
+            <tr>
+              <td class="label">Boot ID</td>
+              <td class="val"><output id="boot_id"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Last Cycle Duration</td>
+              <td class="val"><output id="duration"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Last Cycle Accepted</td>
+              <td class="val"><output class="badge" id="accepted"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Last Cycle Start (Uptime)</td>
+              <td class="val"><output id="start"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Last Capture</td>
+              <td class="val"><output id="capture"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Cycles Above Threshold</td>
+              <td class="val"><output id="over_threshold"></output></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Counters (since boot)</div>
+        <div class="card-body">
+          <table class="card-table">
+            <tr>
+              <td class="label">Attempts</td>
+              <td class="val"><output id="attempts"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Completed</td>
+              <td class="val"><output id="completed"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Failed</td>
+              <td class="val"><output id="failed"></output></td>
+            </tr>
+            <tr>
+              <td class="label">Missed Schedule Slots</td>
+              <td class="val"><output id="missed"></output></td>
+            </tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">Stages of the Last Cycle</div>
+        <div class="card-body">
+          <table class="card-table">
+            <tbody id="stageRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    Copyright &copy; 2020 - 2026 by Jomjol and others<br />
+    Forked version by <a href="https://github.com/Slider0007/AI-on-the-edge-device" target="_blank">Slider0007</a>
+  </div>
+
+  <script src="firework.js?v=$COMMIT_HASH"></script>
+  <script src="global.js?v=$COMMIT_HASH"></script>
+  <script>
+    let autoRefreshTimer = null;
+
+    function addClassToElement(_element, _class) {
+      const element = document.getElementById(_element);
+      if (!element) return;
+      element.classList.remove('badge-success', 'badge-warning', 'badge-error', 'badge-disabled');
+      element.classList.add(_class);
+    }
+
+    function seconds(us) {
+      return (us / 1000000).toFixed(1) + ' s';
+    }
+
+    function renderStages(stages) {
+      const body = document.getElementById('stageRows');
+      body.innerHTML = '';
+      (stages || []).forEach((stage) => {
+        const row = document.createElement('tr');
+        const name = document.createElement('td');
+        name.className = 'label';
+        name.textContent = stage.name;
+        const value = document.createElement('td');
+        value.className = 'val';
+        value.textContent = stage.duration_ms + ' ms (' + stage.result + ')';
+        row.appendChild(name);
+        row.appendChild(value);
+        body.appendChild(row);
+      });
+    }
+
+    async function loadCycleTiming() {
+      const res = await apiCallNotify('/cycle_timing', {}, { action: 'Loading cycle timing', parseType: 'json' });
+      if (!res.ok || !res.data) return;
+
+      const data = res.data;
+      const last = data.last || {};
+
+      document.getElementById('boot_id').textContent = data.boot_id;
+      document.getElementById('attempts').textContent = data.counters.attempts;
+      document.getElementById('completed').textContent = data.counters.completed;
+      document.getElementById('failed').textContent = data.counters.failed;
+      document.getElementById('missed').textContent = data.counters.missed_schedule_slots;
+      document.getElementById('over_threshold').textContent =
+        data.counters.over_threshold + ' (above ' + (data.threshold_ms / 1000) + ' s)';
+      document.getElementById('duration').textContent = (last.duration_ms || 0) + ' ms';
+      document.getElementById('start').textContent = seconds(last.start_us || 0);
+      document.getElementById('capture').textContent =
+        last.capture && last.capture.last_us > 0
+          ? seconds(last.capture.last_us) + ', interval ' + (last.capture.interval_ms || 0) + ' ms'
+          : 'No capture evidence';
+
+      document.getElementById('accepted').textContent = last.accepted ? 'Accepted' : 'Failed';
+      addClassToElement('accepted', last.accepted ? 'badge-success' : 'badge-error');
+
+      renderStages(last.stages);
+
+      document.getElementById('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    }
+
+    function scheduleAutoRefresh() {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      if (document.getElementById('autoRefresh').checked) {
+        autoRefreshTimer = setInterval(loadCycleTiming, 10000);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.parent.postMessage({ type: 'iframe-ready' }, '*');
+    });
+
+    loadCycleTiming();
+  </script>
+</body>
+
+</html>

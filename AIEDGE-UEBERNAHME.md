@@ -39,6 +39,9 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **B2** — HTTP-Kamerazugriffe (`/camera?task=capture`, `?task=stream`, Dateiaufnahme) warten nur noch 500 ms auf
   den Kamera-Mutex und antworten dann `503` mit `Retry-After: 5` statt den Webserver für einen ganzen Zyklus zu
   blockieren. Der Erkennungspfad wartet weiter unbegrenzt.
+- **C2 (Cycle-Diagnose)** — neue WebUI-Seite `sys_cycle_timing.html` unter *System → Cycle Timing*: Zähler,
+  letzter Zyklus, Phasenzeiten, Boot-ID, optionaler Auto-Refresh; deutsche Beschriftung über `i18n.de.js`.
+  Lokal mit Stub-Endpunkt in Chrome gerendert und geprüft, danach per `/upload/html/…` direkt aufs Gerät gelegt.
 - **B5** — OTA prüft vor dem Schreiben (und, wenn die Asset-Größe bekannt ist, vor dem Download) den freien
   SD-Platz: Paket × 2 + 1 MiB Reserve. Fehlt Platz, bricht der Pull mit `insufficient SD space (… free, … required)`
   ab, statt halb zu schreiben.
@@ -56,7 +59,7 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **C3 (Teil)** — `GET /wlan?task=scan` und `getWlanNetworks()` existieren, aktuell nur in der Konfigurationsseite
   verdrahtet, nicht im Setup-Assistenten.
 
-**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, B7, C1, C2, D1, D2, E1–E5, F2.
+**Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, B7, C1, D1, D2, E1–E5, F2.
 C4 und E6 sind nicht markiert und bleiben außen vor.
 
 ## Befund am Gerät während der Verifikation (nicht von diesem Branch verursacht)
