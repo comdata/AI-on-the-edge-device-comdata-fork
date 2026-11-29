@@ -19,6 +19,16 @@ Markiert am 29.11.2026: alles außer **C4** (History-Einheitenumschaltung) und *
 
 ## Umsetzungsstand 29.11.2026 (erster Increment)
 
+Verifiziert am Gerät (10.0.1.20): Build `pio run -e esp32cam` erfolgreich (mit `-j 1`, weil parallele
+tflite-Kompilierung den Container per OOM killt), Paket
+`AI-on-the-edge-device__esp32cam__comdataFork_261129-202815.zip` per `POST /ota/<zip>` installiert,
+`firmware_version` und `html_version` beide `main-38b9c6c+`.
+
+- `GET /cycle_timing` liefert nach vier Zyklen: `attempts 4`, `completed 4`, `missed 0`,
+  `capture.interval_ms 59977`, `duration_ms ~17000`, `accepted true`, Stufenzeiten getrennt.
+- `503`-Verhalten belegt: ein `/camera?task=capture` während einer laufenden Aufnahme antwortet
+  `HTTP/1.1 503 Service Unavailable` mit `Retry-After: 5`; außerhalb der Aufnahme `200`.
+
 **Neu in diesem Branch**
 
 - **B1 + A9** — `CycleTelemetry.h` mit Boot-Identität, Zählern (Versuche, abgeschlossen, fehlgeschlagen,
@@ -47,6 +57,20 @@ Markiert am 29.11.2026: alles außer **C4** (History-Einheitenumschaltung) und *
   verdrahtet, nicht im Setup-Assistenten.
 
 **Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, B7, C1, C2, C4, D1, D2, E1–E6, F2.
+
+## Befund am Gerät während der Verifikation (nicht von diesem Branch verursacht)
+
+- Rohwert stabil `453.06892`, Fallback `457.945630`, Status `E92 Rate too high (<)`, Rate −4.96 m³/min.
+  Das Referenzbild (`/img_tmp/alg_roi.jpg`) zeigt eindeutig `0 0 4 5 3` – der Rohwert stimmt, der gespeicherte
+  Fallback liegt 4.9 m³ zu hoch, weshalb jeder neue Wert verworfen wird. Der Zustand bestand schon vor dem
+  Deploy (Log 21:28/21:29). Bereinigen nur mit `GET /set_fallbackvalue?sequence=main&value=-1` (Fallback
+  löschen), damit der nächste plausible Wert übernommen wird – das ändert den Zählerstand in Home Assistant
+  und ist deshalb eine Entscheidung des Nutzers.
+- Einzelner Ausreißer `157.06783` um 21:32 (Rate −291) – bekannter Digit-Fehlgriff, vom Rate-Limiter korrekt
+  verworfen.
+- Das Gerätedatum ist korrekt (`current_time 2026-11-29T21:34+0100`); `data_2025-11-26.csv` ist ein Altbestand,
+  Datenlogging ist derzeit aus.
+
 
 
 ## Prüfumfang
