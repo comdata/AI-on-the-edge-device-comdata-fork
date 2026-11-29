@@ -1381,6 +1381,18 @@ esp_err_t handler_cycle_timing(httpd_req_t *req)
     cJSON_AddItemToObject(last, "capture", capture);
     cJSON_AddItemToObject(root, "last", last);
 
+    // Newest CYCLE_TELEMETRY_HISTORY finished cycles, oldest first.
+    cJSON *history = cJSON_CreateArray();
+    for (int i = 0; i < snapshot.historyCount; i++) {
+        cJSON *entry = cJSON_CreateObject();
+        cJSON_AddNumberToObject(entry, "end_us", (double)snapshot.history[i].endUs);
+        cJSON_AddNumberToObject(entry, "duration_ms", (double)snapshot.history[i].durationMs);
+        cJSON_AddNumberToObject(entry, "capture_interval_ms", (double)snapshot.history[i].captureIntervalMs);
+        cJSON_AddBoolToObject(entry, "accepted", snapshot.history[i].accepted);
+        cJSON_AddItemToArray(history, entry);
+    }
+    cJSON_AddItemToObject(root, "history", history);
+
     char *out = cJSON_PrintUnformatted(root);
     if (out == NULL) {
         cJSON_Delete(root);

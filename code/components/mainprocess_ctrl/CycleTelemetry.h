@@ -19,6 +19,16 @@
 
 #define CYCLE_TELEMETRY_STAGES 3
 #define CYCLE_TELEMETRY_STAGE_NAME_LEN 24
+#define CYCLE_TELEMETRY_HISTORY 8
+
+// One finished cycle, kept in a ring so a client can see more than the last value
+// without polling. Oldest entry is overwritten first.
+struct CycleTelemetryHistoryEntry {
+    int64_t endUs;
+    int64_t durationMs;
+    int64_t captureIntervalMs;
+    bool accepted;
+};
 
 struct CycleTelemetryLastCycle {
     int64_t startUs;
@@ -41,6 +51,8 @@ struct CycleTelemetrySnapshot {
     uint32_t missedSlots;      // automatic start slots that elapsed without a run
     int64_t thresholdMs;
     CycleTelemetryLastCycle last;
+    uint8_t historyCount;                                  // 0..CYCLE_TELEMETRY_HISTORY
+    CycleTelemetryHistoryEntry history[CYCLE_TELEMETRY_HISTORY]; // oldest first
 };
 
 #define CYCLE_TELEMETRY_THRESHOLD_MS 30000
@@ -113,6 +125,18 @@ class CycleTelemetry {
         }
         if (data.last.durationMs > data.thresholdMs) {
             data.overThreshold++;
+        }
+
+        // Ring: append at the end, keep the newest CYCLE_TELEMETRY_HISTORY entries.
+        if (data.historyCount < CYCLE_TELEMETRY_HISTORY) {
+            data.history[data.historyCount++] = {data.last.endUs, data.last.durationMs, data.last.captureIntervalMs, accepted};
+        }
+        else {
+            for (int i = 1; i < CYCLE_TELEMETRY_HISTORY; i++) {
+                data.history[i - 1] = data.history[i];
+            }
+            data.history[CYCLE_TELEMETRY_HISTORY - 1] = {data.last.endUs, data.last.durationMs,
+                                                         data.last.captureIntervalMs, accepted};
         }
         unlock();
     }

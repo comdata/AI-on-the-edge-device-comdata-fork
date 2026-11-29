@@ -139,6 +139,23 @@
       </div>
 
       <div class="card">
+        <div class="card-header">Recently finished cycles</div>
+        <div class="card-body">
+          <table class="card-table">
+            <thead>
+              <tr>
+                <td class="label">End (uptime)</td>
+                <td class="val">Duration</td>
+                <td class="val">Capture interval</td>
+                <td class="val">Result</td>
+              </tr>
+            </thead>
+            <tbody id="historyRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-header">Stages of the Last Cycle</div>
         <div class="card-body">
           <table class="card-table">
@@ -169,8 +186,39 @@
       return (us / 1000000).toFixed(1) + ' s';
     }
 
-    function renderStages(stages) {
-      const body = document.getElementById('stageRows');
+    function renderHistory(history) {
+      const body = document.getElementById('historyRows');
+      body.innerHTML = '';
+      const entries = (history || []).slice().reverse(); // newest first
+      if (!entries.length) {
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+        cell.colSpan = 4;
+        cell.className = 'val';
+        cell.textContent = 'No finished cycle since boot';
+        row.appendChild(cell);
+        body.appendChild(row);
+        return;
+      }
+      entries.forEach((entry) => {
+        const row = document.createElement('tr');
+        const values = [
+          seconds(entry.end_us),
+          entry.duration_ms + ' ms',
+          entry.capture_interval_ms > 0 ? entry.capture_interval_ms + ' ms' : '—',
+          entry.accepted ? 'accepted' : 'failed',
+        ];
+        values.forEach((value, index) => {
+          const cell = document.createElement('td');
+          cell.className = index === 0 ? 'label' : 'val';
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+    }
+
+    function renderStages(stages) {      const body = document.getElementById('stageRows');
       body.innerHTML = '';
       (stages || []).forEach((stage) => {
         const row = document.createElement('tr');
@@ -211,6 +259,7 @@
       addClassToElement('accepted', last.accepted ? 'badge-success' : 'badge-error');
 
       renderStages(last.stages);
+      renderHistory(data.history);
 
       document.getElementById('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
     }

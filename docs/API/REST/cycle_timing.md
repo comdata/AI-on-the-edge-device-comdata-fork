@@ -55,7 +55,10 @@ failed and how far apart the actual camera captures were.
       { "name": "additional_tasks", "duration_ms": 6688,  "result": "ok" }
     ],
     "capture": { "last_us": 12456789, "interval_ms": 60000 }
-  }
+  },
+  "history": [
+    { "end_us": 33869793, "duration_ms": 17044, "capture_interval_ms": 59977, "accepted": true }
+  ]
 }
 ```
 
@@ -64,6 +67,9 @@ failed and how far apart the actual camera captures were.
   keeps a monotonic slot cadence: a 35 s cycle on a 30 s interval skips the slot at second 30 and runs at
   second 60 instead of starting back-to-back catch-up runs. A manual `/cycle_start` re-anchors the cadence.
 * `capture.interval_ms` is `0` when there is no evidence (first capture after boot, or no capture at all).
+* `history` holds the last eight finished cycles, oldest first, so a client does not have to poll for a trend:
+  `end_us`, `duration_ms`, `capture_interval_ms` and `accepted` per entry. `history` is empty until the first
+  cycle finishes.
 * Stage durations are per stage call of the last finished cycle; the order follows the configured flow.
 
 ---
