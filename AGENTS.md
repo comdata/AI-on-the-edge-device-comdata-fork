@@ -368,8 +368,9 @@ English is the source language: the HTML keeps English texts, and
 its own markup for it:
 
 * `getLanguage()` / `setLanguage()` persist the choice in `localStorage` and a
-  cookie (`lang`, 400 days), same pattern as the theme switch. Switching
-  reloads the page.
+  cookie (`lang`, 400 days), same pattern as the theme switch. With no stored
+  choice the browser language decides (`navigator.language`, first two letters,
+  `de` → German), else English. Switching reloads the page.
 * The dropdown sits in the header of `index.html` and `setup.html`
   (`#langSelect`); iframe pages pick the language up from storage.
 * Matching happens on text nodes and the `title`, `placeholder`, `alt` and
