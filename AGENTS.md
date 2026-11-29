@@ -66,7 +66,13 @@ The same credentials are stored in the Home Assistant helper secrets
 `/cycle_start`, `/reboot`, `/set_fallbackvalue?sequence=main&value=-1`,
 `/img_tmp/raw.jpg` (fresh capture with flashlight), `/img_tmp/alg.jpg` (aligned
 image without overlays), `/img_tmp/alg_roi.jpg` (aligned with ROI overlays),
-`/fileserver/config/reference.jpg?` (reference image).
+`/fileserver/config/reference.jpg?` (reference image), `/cycle_timing` (cadence,
+stage times, missed slots; WebUI *System → Cycle Timing*), `/ota_health`
+(update state incl. reset reason and staged package), `/camera?task=stream`
+(MJPEG; `stream_flashlight` adds the light).
+
+Deploy checks: `tools/device_check.py` (versions, update state, cadence, page;
+exit 1 on mismatch) and `tools/cycle_trial.py` (cadence samples over a window).
 
 In v18 a `POST /config` is **not** applied to the running process for ROI/model
 changes. Either reboot (`/reboot`) or post the same full config to
