@@ -11,6 +11,18 @@ on:
 
 jobs:
 #########################################################################################
+## Host regression tests (no firmware build needed)
+#########################################################################################
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout branch
+      uses: actions/checkout@v7
+
+    - name: Run host regressions
+      run: python3 -m unittest discover -s code/test/host -p 'test_*.py' -v
+
+#########################################################################################
 ## Create release - PART 1: Prepare Release PR / Create release tag
 #
 # Use of release-please action to create a 'Release PR' which gets maintained automatically.
