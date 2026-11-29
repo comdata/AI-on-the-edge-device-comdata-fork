@@ -131,10 +131,17 @@ longer has to travel through a browser.
 
 ## Release and OTA deployment
 
-Releases come from `develop`: merge the release PR from
-`release-please--branches--develop`, CI (`.github/workflows/build-release.yaml`)
-tags `v<version>-comdataFork` and attaches board ZIPs named
+Releases come from `main`; `develop` stays the integration branch (features and
+upstream merges land there first, then `develop` is merged into `main`). Merge
+the release PR from `release-please--branches--main`, CI
+(`.github/workflows/build-release.yaml`) tags `v<version>-comdataFork` and
+attaches board ZIPs named
 `AI-on-the-edge-device__<board>__comdataFork_v<version>.zip` (firmware + WebUI).
+
+Branch flow: `feat/*` → `develop` → `main`. `prepare-release` in the workflow
+targets `main`, so a release PR only exists there; the repo's default branch on
+GitHub has to be `main` (Settings → General, needs admin – the sandbox token has
+none).
 
 ```bash
 gh release download v<version>-comdataFork -p "*__esp32cam__comdataFork_*.zip" -D /tmp/ota
