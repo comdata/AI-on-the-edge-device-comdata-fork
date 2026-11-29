@@ -47,6 +47,9 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **B1-Werkzeug** — `tools/cycle_trial.py` sammelt `/cycle_timing`-Proben (Login, Boot-ID-Prüfung, Median/Min/Max
   für Zyklusdauer und Aufnahmeintervall) und meldet eine unsaubere Kadenz mit Exitcode 1. Am Gerät gelaufen:
   8 Proben über 80 s, 1 Zyklus, 0 Fehler, Intervall-Median 60013 ms.
+- **Deployment-Prüfung** — `tools/device_check.py` prüft nach jedem Deploy Firmware-/HTML-Gleichstand, Update-Zustand,
+  kein Restpaket, Heap, Boot-ID, Zykluszähler und die Diagnose-Seite (10 Prüfungen, Exitcode 1 bei Abweichung);
+  am Gerät gelaufen und mit absichtlich falscher `--expect-version` als Fehlerfall belegt.
 - **B6-Grundlage** — `GET /ota_health` liefert schreibfrei, was läuft und wie der letzte Start endete:
   Firmware-Version, laufende Partition, `image_state`, `reset_reason`, Uptime, freier Heap, ob ein Staging-Paket
   wartet und welche HTML-Version darin steckt. Damit ist ein Deployment nachprüfbar (Doku: `docs/API/REST/ota.md`).

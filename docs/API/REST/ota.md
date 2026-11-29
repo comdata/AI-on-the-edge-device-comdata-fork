@@ -78,3 +78,5 @@ Read-only view of the update state. It changes nothing and never triggers an upd
 | `staged_package_size`, `staged_html_version` | Only present while a package waits |
 
 Use it after a deployment to confirm the new firmware and WebUI are in place and that no package is left behind.
+`AIOE_USER=… AIOE_PASSWORD=… python3 tools/device_check.py --expect-version <version>` runs exactly these checks
+plus the cadence and the diagnostics page and exits non-zero on a mismatch.
