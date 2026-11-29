@@ -60,6 +60,18 @@ tflite-Kompilierung den Container per OOM killt), Paket
   verdrahtet, nicht im Setup-Assistenten.
 
 **Offen** (Reihenfolge wie oben, Aufwand unverändert): A1–A8, B4, B6, B7, C1, D1, D2, E1–E5, F2.
+
+### Zurückgestellt, mit Begründung
+
+- **D1 (RGBW)** — die vendorte `roboticsbrno__smartleds`-Komponente
+  (`code/managed_components_mod/roboticsbrno__smartleds/src/SmartLeds.h:50-58`) kennt nur drei Byte pro Pixel;
+  RGBW verlangt einen Patch an der Bibliothek (TimingParams, Rgb-Struct, Encoder). An diesem Gerät hängt kein
+  RGBW-Streifen, eine Änderung wäre also weder prüfbar noch nützlich. Aufwand bleibt S/M, sobald Hardware da ist.
+- **F2 (Domoticz)** — kein Domoticz im Einsatz, und nach der Grundregel ist MQTT nur Zusatzweg. Wird erst
+  gebaut, wenn ein Broker/Consumer dafür existiert.
+- **C3 (WLAN-Scan im Setup)** — `setup.html` hat gar keinen WLAN-Schritt; SSID/Zugangsdaten kommen aus
+  `wlan.ini`/NVS bzw. dem AP-Modus. Der Scan (`GET /wlan?task=scan`, `getWlanNetworks()`) ist in der
+  Konfigurationsseite bereits verdrahtet. Nur ein Umbau des Setup-Assistenten würde hier etwas ändern.
 C4 und E6 sind nicht markiert und bleiben außen vor.
 
 ## Befund am Gerät während der Verifikation (nicht von diesem Branch verursacht)
