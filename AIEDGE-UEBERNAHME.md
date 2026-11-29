@@ -31,7 +31,7 @@ tflite-Kompilierung den Container per OOM killt), Paket
 
 **Neu in diesem Branch**
 
-- **B1 + A9** — `CycleTelemetry.h` mit Boot-Identität, Zählern (Versuche, abgeschlossen, fehlgeschlagen,
+- **B1 + A9** — `CycleTelemetry.h` mit Boot-Identität, Ringpuffer der letzten acht Zyklen, Zählern (Versuche, abgeschlossen, fehlgeschlagen,
   >30 s, verpasste Slots), Stufenzeiten und Aufnahmeintervall; neuer REST-Endpunkt `GET /cycle_timing`
   (Doku: `docs/API/REST/cycle_timing.md`). Der Scheduler hält jetzt monotone Startslots (`CycleSchedule.h`,
   reine Ganzzahllogik): ein 35-s-Zyklus bei 30-s-Intervall überspringt den 30-s-Slot und startet um 60 s,
@@ -42,7 +42,8 @@ tflite-Kompilierung den Container per OOM killt), Paket
   den Kamera-Mutex und antworten dann `503` mit `Retry-After: 5` statt den Webserver für einen ganzen Zyklus zu
   blockieren. Der Erkennungspfad wartet weiter unbegrenzt.
 - **C2 (Cycle-Diagnose)** — neue WebUI-Seite `sys_cycle_timing.html` unter *System → Cycle Timing*: Zähler,
-  letzter Zyklus, Phasenzeiten, Boot-ID, optionaler Auto-Refresh; deutsche Beschriftung über `i18n.de.js`.
+  letzter Zyklus, die letzten acht abgeschlossenen Zyklen (Dauer, Aufnahmeintervall, Ergebnis), Phasenzeiten,
+  Boot-ID, optionaler Auto-Refresh; deutsche Beschriftung über `i18n.de.js`.
   Lokal mit Stub-Endpunkt in Chrome gerendert und geprüft, danach per `/upload/html/…` direkt aufs Gerät gelegt.
 - **B1-Werkzeug** — `tools/cycle_trial.py` sammelt `/cycle_timing`-Proben (Login, Boot-ID-Prüfung, Median/Min/Max
   für Zyklusdauer und Aufnahmeintervall) und meldet eine unsaubere Kadenz mit Exitcode 1. Am Gerät gelaufen:
