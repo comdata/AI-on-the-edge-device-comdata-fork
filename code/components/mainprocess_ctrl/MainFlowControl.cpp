@@ -24,6 +24,7 @@
 #include "psram.h"
 #include "CImageMod.h"
 #include "CycleTelemetry.h"
+#include "CycleSchedule.h"
 
 #ifdef ENABLE_MQTT
 #include "interface_mqtt.h"
@@ -44,9 +45,9 @@ static long automaticProcessInterval = 0;
 static int cycleCounter = 0;
 static int processingTime = 0;
 
-// Planned start of the next automatic cycle (esp_timer us). 0 = (re)anchor on the
-// next cycle start, e.g. after boot, configuration reload or a manual trigger.
-static int64_t nextAutoSlotUs = 0;
+// Planned start of the next automatic cycle (esp_timer us). Reset = (re)anchor on
+// the next cycle start, e.g. after boot, configuration reload or a manual trigger.
+static CycleSchedule autoCycleSchedule;
 // Result of the image evaluation stage of the running cycle, reported as accepted
 // in the cycle telemetry.
 static bool cycleImageEvaluationOk = false;
@@ -985,7 +986,7 @@ void task_autodoFlow(void *pvParameter)
         else if (taskAutoFlowState == FLOW_TASK_STATE_INIT) {
             LogFile.writeToFile(ESP_LOG_INFO, TAG, "Process state: " + std::string(FLOW_INIT));
             flowctrl.setActualProcessState(std::string(FLOW_INIT));
-            nextAutoSlotUs = 0; // re-anchor the automatic cadence after a reinit
+            autoCycleSchedule.reset(); // re-anchor the automatic cadence after a reinit
 
             if (!doInit()) {
                 LogFile.writeToFile(ESP_LOG_ERROR, TAG, "Process state: " + std::string(FLOW_INIT_FAILED));
@@ -1221,7 +1222,7 @@ void task_autodoFlow(void *pvParameter)
                 manualFlowStart = false;
                 if (flowctrl.isAutoStart()) {
                     LogFile.writeToFile(ESP_LOG_INFO, TAG, "Start process (manual trigger)");
-                    nextAutoSlotUs = 0; // manual run re-anchors the automatic cadence
+                    autoCycleSchedule.reset(); // manual run re-anchors the automatic cadence
                     taskAutoFlowState = FLOW_TASK_STATE_IMG_PROCESSING; // Continue with next "FLOW PROCESSING" cycle"
                 }
                 else {
@@ -1248,26 +1249,15 @@ void task_autodoFlow(void *pvParameter)
             // ********************************************
             suspendWifiConnection();
 
-            int64_t intervalUs = (int64_t)automaticProcessInterval * 1000;
-            int64_t nowUs = esp_timer_get_time();
-            if (nextAutoSlotUs == 0 && intervalUs > 0) {
-                nextAutoSlotUs = cycleStartActualTime + intervalUs; // anchor on the cycle that just finished
-            }
-
             // Monotonic start slots: a cycle that overruns its interval skips the
             // elapsed slots instead of starting back-to-back catch-up runs.
-            uint32_t missedSlots = 0;
-            while (intervalUs > 0 && nowUs > nextAutoSlotUs) {
-                nextAutoSlotUs += intervalUs;
-                missedSlots++;
-            }
-            CycleTelemetry::getInstance().countMissedSlots(missedSlots);
+            const int64_t intervalUs = (int64_t)automaticProcessInterval * 1000;
+            const CycleSchedulePlan schedulePlan =
+                autoCycleSchedule.plan(esp_timer_get_time(), intervalUs, cycleStartActualTime);
+            CycleTelemetry::getInstance().countMissedSlots(schedulePlan.skipped);
 
-            if (nextAutoSlotUs > nowUs) {
-                vTaskDelay(pdMS_TO_TICKS((nextAutoSlotUs - nowUs) / 1000));
-            }
-            if (intervalUs > 0) {
-                nextAutoSlotUs += intervalUs; // slot consumed, plan the following one
+            if (schedulePlan.waitUs > 0) {
+                vTaskDelay(pdMS_TO_TICKS((schedulePlan.waitUs + 999) / 1000));
             }
 
             // Check if reload config is triggered by REST API
@@ -1281,7 +1271,7 @@ void task_autodoFlow(void *pvParameter)
             else if (manualFlowStart) {
                 manualFlowStart = false;
                 LogFile.writeToFile(ESP_LOG_INFO, TAG, "Start process (manual trigger)");
-                nextAutoSlotUs = 0;                                // manual run re-anchors the automatic cadence
+                autoCycleSchedule.reset();                         // manual run re-anchors the automatic cadence
                 taskAutoFlowState = FLOW_TASK_STATE_IMG_PROCESSING; // Continue with next "FLOW PROCESSING" cycle"
             }
             else {

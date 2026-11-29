@@ -33,9 +33,11 @@ tflite-Kompilierung den Container per OOM killt), Paket
 
 - **B1 + A9** — `CycleTelemetry.h` mit Boot-Identität, Zählern (Versuche, abgeschlossen, fehlgeschlagen,
   >30 s, verpasste Slots), Stufenzeiten und Aufnahmeintervall; neuer REST-Endpunkt `GET /cycle_timing`
-  (Doku: `docs/API/REST/cycle_timing.md`). Der Scheduler hält jetzt monotone Startslots: ein 35-s-Zyklus bei
-  30-s-Intervall überspringt den 30-s-Slot und startet um 60 s, statt direkt hintereinander zu laufen; ein
-  manueller `/cycle_start` verankert neu. Aufnahmezeitpunkt kommt aus `captureToBasisImage`.
+  (Doku: `docs/API/REST/cycle_timing.md`). Der Scheduler hält jetzt monotone Startslots (`CycleSchedule.h`,
+  reine Ganzzahllogik): ein 35-s-Zyklus bei 30-s-Intervall überspringt den 30-s-Slot und startet um 60 s,
+  statt direkt hintereinander zu laufen; ein manueller `/cycle_start` verankert neu. Aufnahmezeitpunkt kommt
+  aus `captureToBasisImage`. Die Slot-Arithmetik hat einen Host-Test
+  (`code/test/host/test_cycle_schedule.py`, 24 Prüfungen), der mit dem echten Header kompiliert und läuft.
 - **B2** — HTTP-Kamerazugriffe (`/camera?task=capture`, `?task=stream`, Dateiaufnahme) warten nur noch 500 ms auf
   den Kamera-Mutex und antworten dann `503` mit `Retry-After: 5` statt den Webserver für einen ganzen Zyklus zu
   blockieren. Der Erkennungspfad wartet weiter unbegrenzt.
