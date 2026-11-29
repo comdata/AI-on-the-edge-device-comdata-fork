@@ -121,6 +121,36 @@
       </div>
 
       <div class="card">
+        <div class="card-header"><span>Device state after the last start</span></div>
+        <div class="card-body">
+          <div class="info-block">
+            <span>Image state:</span>
+            <span id="health_image_state" class="badge-board">Unknown</span>
+          </div>
+          <div class="info-block">
+            <span>Reset reason:</span>
+            <span id="health_reset_reason" class="badge-board">Unknown</span>
+          </div>
+          <div class="info-block">
+            <span>Uptime:</span>
+            <span id="health_uptime" class="badge-board">Unknown</span>
+          </div>
+          <div class="info-block">
+            <span>Free heap:</span>
+            <span id="health_heap" class="badge-board">Unknown</span>
+          </div>
+          <div class="info-block">
+            <span>Staged package:</span>
+            <span id="health_staged" class="badge-board">Unknown</span>
+          </div>
+          <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 10px">
+            A staged package is processed again after the next restart. With the legacy bootloader the image state stays
+            "new", because firmware rollback is not supported.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
         <div class="card-header"><span>Update from GitHub</span></div>
         <div class="card-body">
           <div class="info-box">
@@ -449,6 +479,23 @@
     const getFirmwareVersion = () => loadInfo('firmware_version', 'firmware_version', 'firmware version');
 
     // ------------------------------------------------------------------------------
+    // Device state after the last start (/ota_health, read-only)
+    // ------------------------------------------------------------------------------
+    async function loadOtaHealth() {
+      const res = await apiCall('/ota_health', {}, { parseType: 'json' });
+      if (!res.ok || !res.data) return;
+
+      const health = res.data;
+      document.getElementById('health_image_state').textContent = health.image_state || 'unknown';
+      document.getElementById('health_reset_reason').textContent = health.reset_reason || 'unknown';
+      document.getElementById('health_uptime').textContent = Math.round(health.uptime_s || 0) + ' s';
+      document.getElementById('health_heap').textContent = Math.round((health.free_heap || 0) / 1024) + ' KiByte';
+      document.getElementById('health_staged').textContent = health.staged_package
+        ? 'Waiting: ' + (health.staged_html_version || 'unknown version')
+        : 'None';
+    }
+
+    // ------------------------------------------------------------------------------
     // Update from the comdata fork's GitHub releases
     // ------------------------------------------------------------------------------
     const RELEASE_API_URL = 'https://api.github.com/repos/comdata/AI-on-the-edge-device-comdata-fork/releases/latest';
@@ -550,7 +597,7 @@
     }
 
     (async () => {
-      await Promise.all([getBoardType(), getFirmwareVersion()]);
+      await Promise.all([getBoardType(), getFirmwareVersion(), loadOtaHealth()]);
       checkRepoUpdate();
     })();
 
