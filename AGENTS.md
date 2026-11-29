@@ -23,6 +23,11 @@ and since `ha-api-form-login-4797fda` (2026-11-24) uses a **form based login**:
 * `GET /logout` clears the session.
 * Browser requests without a session get `303 /login?next=…`; requests that do
   **not** send `Accept: text/html` get `401`.
+* `fetchWrapper()` in `global.js` redirects the top window to
+  `/login?next=<current page>` once on any `401`, so API calls stop with an error
+  toast and send the user to the form instead. `login.html` is self-contained
+  (no `global.js`), so the redirect cannot loop; `tools/test_session_redirect.mjs`
+  covers the helper.
 
 The HTTP basic auth scheme is now a **separate, optional switch**
 (`webui.httpauth.basicauth`, boolean, **firmware default `false`**). It exists for

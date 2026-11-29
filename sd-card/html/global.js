@@ -303,6 +303,29 @@ function launchNotifyEntry(entry, fallbackType, fallbackDuration) {
  * @param {RequestInit} [init]
  * @returns {Promise<Response>}
  */
+// The device answers 401 when the WebUI session expired (form login in use).
+// Send the whole page to the login form once, keeping the current page as target.
+let loginRedirectPending = false;
+
+function redirectToLoginAfterSessionExpired() {
+  if (loginRedirectPending) return;
+  if (window.location.pathname === '/login' || window.location.pathname.endsWith('/login')) return;
+  loginRedirectPending = true;
+
+  const next = window.location.pathname + window.location.search + window.location.hash;
+  const target = '/login?next=' + encodeURIComponent(next);
+  try {
+    // Pages may run inside the wizard/main frame; navigate the top window.
+    if (window.top && window.top !== window) {
+      window.top.location.assign(target);
+      return;
+    }
+  } catch (error) {
+    // Cross-origin frame: fall back to this frame.
+  }
+  window.location.assign(target);
+}
+
 async function fetchWrapper(endpoint, init = {}) {
   const { timeout = 15000, ...rest } = init;
   const options = { credentials: 'include', cache: 'no-store', ...rest };
@@ -314,7 +337,9 @@ async function fetchWrapper(endpoint, init = {}) {
   } else {
     options.signal = AbortSignal.any([options.signal, AbortSignal.timeout(timeout)]);
   }
-  return fetch(resolveApiUrl(endpoint), options);
+  const response = await fetch(resolveApiUrl(endpoint), options);
+  if (response.status === 401) redirectToLoginAfterSessionExpired();
+  return response;
 }
 
 /**

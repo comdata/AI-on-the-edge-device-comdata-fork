@@ -338,7 +338,7 @@
     // --------------------------------------------------------------------------------
     async function hasLegacyOtaApi() {
       try {
-        const response = await fetch('/ota?task=api_check', { method: 'GET', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(2000) });
+        const response = await fetchWrapper('/ota?task=api_check', { method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(2000) });
         return response.status === 400; // Old handler exists and rejects the unknown task
       } catch {
         return false; // Device is unreachable; cannot determine API version
