@@ -112,6 +112,14 @@ tflite-Kompilierung den Container per OOM killt), Paket
 - **A1 (Polar-Reader)** — braucht ein auf diesen Zähler trainiertes Modell. Die vorhandenen Ziffern-/Analog-CNNs
   liefern am Gerät stabile Werte (453,07 über viele Zyklen), der Umbau wäre ein Projekt ohne belegten Nutzen.
 
+### B4 (Storage-Recovery): Stand
+
+Ohne SD-Karte startet kein Webserver, deshalb gibt es noch keine Recovery-Oberfläche. Im Boot-Pfad ist
+inzwischen eingebaut: drei schnelle Mount-Versuche, danach alle 10 s ein weiterer; nach zwei Minuten ohne
+Karte startet das Gerät neu (setzt den SDMMC-Host zurück) statt stehenzubleiben. Eine Notfall-UI ohne Karte
+braucht einen eigenen HTTP-Server plus Netzwerk-Start vor der SD-Prüfung; ohne physischen Zugang zum Gerät
+(SD ziehen) ist das nicht überprüfbar und bleibt offen.
+
 ### Zurückgestellt, mit Begründung
 
 - **D1 (RGBW)** — die vendorte `roboticsbrno__smartleds`-Komponente

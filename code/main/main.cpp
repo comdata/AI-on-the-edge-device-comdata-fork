@@ -430,7 +430,12 @@ esp_err_t initSDCard()
         }
     }
 
-    if (ret != ESP_OK) {
+    // Still no card: keep trying instead of stopping the firmware. A loose or slow card
+    // often mounts a few seconds later; after two minutes without success a restart
+    // resets the SDMMC peripheral. Without a card the device has nothing else to do.
+    constexpr int sdRetryDelayMs = 10000;
+    constexpr int sdRetriesBeforeRestart = 12;
+    for (int retry = 1; ret != ESP_OK; retry++) {
         initStatusLed(); // Init status LED if required. Ensure it is not init twice
 
         if (ret == ESP_FAIL) {
@@ -445,8 +450,21 @@ esp_err_t initSDCard()
             ESP_LOGE(TAG, "SD card init failed. Check error code or try another card");
             setStatusLed(SDCARD_NVS_INIT, 3, true);
         }
-        return ret;
+
+        if (retry >= sdRetriesBeforeRestart) {
+            ESP_LOGE(TAG, "SD card still unavailable after %d retries, restarting", retry);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            esp_restart();
+        }
+
+        ESP_LOGW(TAG, "SD card retry %d in %d ms", retry, sdRetryDelayMs);
+        vTaskDelay(pdMS_TO_TICKS(sdRetryDelayMs));
+
+        sdmmc_host_deinit();
+        ret = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
     }
+
+    ESP_LOGI(TAG, "SD card mounted after retry");
 
     saveSDCardInfo(card);
     return ret;
