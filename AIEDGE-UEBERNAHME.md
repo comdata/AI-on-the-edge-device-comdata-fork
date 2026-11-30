@@ -296,3 +296,21 @@ Nicht im publication branch; liegt in `codex/aiedge-*-dev1xx`.
 - Doku mit Evidenz: `docs/STATUS.md`, `docs/DEPLOYED-IMPROVEMENTS.md`, `POLAR-PORT-STATUS.md`,
   `METER-ACCOUNTING.md`, `OTA-STATUS.md`, `REMOTE-IMAGE-STORAGE.md`, `docs/WEBSITE-AUTHENTICATION.md`,
   `CONFIG-SAVE-STATUS.md`, `CYCLE-TIMING.md`, `LIGHTING-PORT-STATUS.md`.
+
+## Vorfall 30.11.2026: Gerät nach OTA-Test nicht erreichbar
+
+Versuch, die Firmware-Hash-Prüfung aus einem `manifest.json` im OTA-Paket zu erproben: Paket mit absichtlich
+falschem Hash hochgeladen, Gerät startete neu – und ist seither nicht mehr im Netz erreichbar (HTTP-Timeouts
+über 40 Minuten, kein Fenster). Das Paket wurde nicht geflasht (die Oberfläche war vorher intakt), der Hänger
+liegt also im OTA-Boot: Die Prüfung läuft vor dem Start des Webservers, ein Blockieren dort macht das Gerät
+stumm. Verdacht: die PSA-Hash-Berechnung (`psa_crypto_init`/`psa_hash_*`) blockiert in dieser Umgebung; ohne
+Zugriff auf das Gerät nicht verifizierbar.
+
+**Zurückgerollt**: Die Hash-Prüfung samt Manifest-Erzeugung ist im Arbeitsbaum wieder entfernt (Stand
+`2f341f99`, nur die belegte WebUI-Vollständigkeitsprüfung bleibt). Bis zur Klärung gilt: **keine Pakete mit
+`manifest.json` ausliefern** – ohne Manifest überspringt die im Feld befindliche Firmware die Hash-Prüfung und
+verhält sich wie bisher.
+
+**Nächster Schritt für den Nutzer**: Gerät stromlos machen (kein Remote-Weg; die ATX-Pins des KVM sind nicht
+aufgeklemmt). Danach prüfen, ob es normal bootet; ist das OTA-Paket noch in `/.ota_staged`, vor jedem weiteren
+Update über den Dateiserver löschen.
