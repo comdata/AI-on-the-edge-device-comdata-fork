@@ -6,7 +6,7 @@
 |---|---|
 | Host | `10.0.1.20` (mDNS `watermeter.local`), hostname `watermeter` |
 | Board | ESP32CAM (AI-on-the-Edge, ESP32, 8 MB PSRAM, SD 4 GB) |
-| Firmware | `develop-8112a91` (seit 2026-11-29): Branch-Build von `develop` mit CPU-DFS, Setup-Testablesen/Dialrichtung/Auto-Frame, OTA-Paketprüfung, HA-Update-Entität und Login-Redirect bei abgelaufener Sitzung. Kein Release-Tag, Auto-Updater lässt ihn in Ruhe. |
+| Firmware | `fix/ota-stack-9604f7c` (seit 2026-12-18): Branch-Build von `feat/aiedge-adoption` plus 32-KB-Stack für den OTA-Task (`taskOTAUpdate`), nachdem der 16-KB-Stack beim Entpacken in `miniz` (11-KB-Inflater) überlief. Kein Release-Tag, Auto-Updater lässt ihn in Ruhe. |
 | WebUI | `http://10.0.1.20/` – responsive comdataFork-WebUI (`index.html` + Sidebar, `dashboard.html`, `edit_configuration.html`), plus lokale UI-Tweaks (Inline-Manifest, `aria-current`) |
 | Home Assistant | Wasserzähler hängt **nur** an der HA-API (REST, Push alle ~1 min), MQTT ist am Gerät aus und in HA vollständig entfernt (2026-11-15). |
 

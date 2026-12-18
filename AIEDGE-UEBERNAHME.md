@@ -314,3 +314,10 @@ verhält sich wie bisher.
 **Nächster Schritt für den Nutzer**: Gerät stromlos machen (kein Remote-Weg; die ATX-Pins des KVM sind nicht
 aufgeklemmt). Danach prüfen, ob es normal bootet; ist das OTA-Paket noch in `/.ota_staged`, vor jedem weiteren
 Update über den Dateiserver löschen.
+
+**Aufgeklärt 18.12.2026**: Über USB-Serial am Proxmox-Host zeigte sich kein Hash-Hänger, sondern ein
+Boot-Loop mit `A stack overflow in task taskOTAUpdate` beim Entpacken des liegengebliebenen Pakets. Ursache:
+Der OTA-Task hatte nur 16 KB Stack, während `miniz` allein einen ~11 KB großen `tinfl_decompressor` auf den
+Stack legt. Fix: 32 KB Stack (`server_ota.cpp`), Gerät per esptool geflasht, `/.ota_staged` geleert und das
+Fix-Paket per OTA installiert. Firmware und WebUI melden wieder denselben Stand (`fix/ota-stack-9604f7c`),
+`update_healthy=true`.
