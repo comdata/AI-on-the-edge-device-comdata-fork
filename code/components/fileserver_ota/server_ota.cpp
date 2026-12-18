@@ -663,7 +663,8 @@ void checkOtaUpdate()
     }
     LogFile.writeToFile(ESP_LOG_INFO, TAG, "Preparing OTA process | Type: " + fileType);
 
-    BaseType_t taskCreated = xTaskCreate(&taskOtaUpdate, "taskOTAUpdate", 16384, NULL, tskIDLE_PRIORITY + 5, NULL);
+    // miniz keeps an ~11 KB tinfl_decompressor on the stack while extracting; 16 KB overflowed during boot
+    BaseType_t taskCreated = xTaskCreate(&taskOtaUpdate, "taskOTAUpdate", 32768, NULL, tskIDLE_PRIORITY + 5, NULL);
     if (taskCreated != pdPASS) {
         LogFile.writeToFile(ESP_LOG_ERROR, TAG, "Failed to create taskOTAUpdate task. Aborting...");
         deleteAllFilesInDirectory(DIR_OTA_STAGED, true);
