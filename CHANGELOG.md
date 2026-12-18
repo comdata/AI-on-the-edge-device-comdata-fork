@@ -1,5 +1,51 @@
 # Changelog
 
+## [18.6.0-comdataFork](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/compare/v18.5.0-comdataFork...v18.6.0-comdataFork) (2026-12-18)
+
+
+### Features
+
+* **diagnostics:** cycle telemetry, busy camera 503, OTA space check ([d74cecd](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/d74cecd9c8c7edf9457d98238568eec8562abbcd))
+* **dials:** report analog dial groups that do not carry in decades ([13185c6](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/13185c66094ad0327fd1e3ea61c5b335c9945130))
+* **flow:** restart after 20 minutes without a finished cycle ([4666e8b](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/4666e8b37103be8757c54ecc4cc275496ed26cb8))
+* **ota:** health gate after an update ([83e574e](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/83e574ee6732d533fd8b8a7abac6475dc4d3f67e))
+* **ota:** read-only /ota_health endpoint ([3321923](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/3321923c7dcc9a368367e86c1b140efeccecc72d))
+* **ota:** reject a package whose WebUI is incomplete ([2f341f9](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/2f341f992bb2cd86a74d9355b4061fad076b1099))
+* **ota:** report a firmware/webui version mismatch ([77aa54e](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/77aa54e2b3c7bd3589d196ce5448e4c6b3a16fda))
+* **roi:** report analog dial crops without contrast ([d9c51a7](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/d9c51a7d05a39c6ca45e5d26c00699e49b792859))
+* **telemetry:** count down to the next planned start ([391880e](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/391880eb2d8e65eaf2181a45e33d18c4b46b786d))
+* **telemetry:** keep the last eight cycles in /cycle_timing ([fc70368](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/fc70368b3527e5ec8b4db3cd2a46681eaee62a73))
+* **tools:** cycle cadence collector for /cycle_timing ([1daa948](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/1daa948d6f1504a2003f04f5a165f6b127eb3d09))
+* **tools:** end-to-end device check after a deployment ([4732401](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/47324015c1c7903270c256423edfc77260fc5453))
+* **tools:** show raw vs published value and clear the fallback on request ([7251493](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/72514932b86ba5d8fb45d5d2348319e5c932c584))
+* **webui:** cycle diagnostics page backed by /cycle_timing ([3d14f33](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/3d14f3332a4061bd3923f8013a92101be776d4ef))
+* **webui:** firmware-resident recovery page ([9d058ab](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/9d058ab77e9fa97dcf4f96dda683f58a4b6eafe8))
+* **webui:** show the update state on the OTA page ([480c456](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/480c45617a7ffa39d0a1ac9c445b1067effe72e4))
+
+
+### Bug Fixes
+
+* **alignment:** compare one channel per pixel in SAD 1CH ([#442](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/issues/442)) ([a375d59](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/a375d593d30059690fcb655944806116dbea79fd))
+* **boot:** keep retrying the SD card instead of stopping ([31d1802](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/31d18029fc2a912b4251bef256004e51e55980e9))
+* **boot:** retry the SD mount a bounded number of times ([914c256](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/914c256f2a283a66bfeba5d952ac3af9e58179db))
+* **config:** Keep the loaded configuration when its boot rewrite fails ([#433](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/issues/433)) ([2212dd6](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/2212dd6308565faadb64a58585d9f7e24972813b))
+* **ota:** do not read the staged version without a staged package ([24f6bb1](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/24f6bb1e59251b359b895a255efdb0add79e6fdc))
+* **ota:** raise update task stack for miniz decompressor ([9604f7c](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/9604f7c28fce8cb87ed99e6c1f0fc2f5c412db44))
+* **ota:** refuse an upload that does not fit on the card ([c534d8e](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/c534d8e9fd50a7df1bd86808f89aa971f57cf0b7))
+* **tflite:** follow the schema header move in esp-tflite-micro 1.4.4 ([1f52db5](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/1f52db55a708d57b584760b1c4c8c121a39d1469))
+* **webui:** Keep digit ROIs equidistant within image bounds ([#447](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/issues/447)) ([bf2d0eb](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/bf2d0eb24d7d69677eec2140800d28f347799318))
+
+
+### Refactoring / Style Changes
+
+* **cycle:** pure slot schedule with a host regression ([e5fce92](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/e5fce9253bebfe54c7b5dd47e870f4f76a7d66f3))
+
+
+### Other Changes
+
+* **deps:** update PlatformIO, ESP-IDF components and Python tooling ([530b541](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/530b541b45a2ed07981afd23f2b755f7dd4eb8ee))
+* **ota:** AIEdge adoption, OTA stack fix, upstream fixes and dependency updates ([9550e3c](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/commit/9550e3c16de2ffdb7def57b5f20596df6d71e643))
+
 ## [18.5.0-comdataFork](https://github.com/comdata/AI-on-the-edge-device-comdata-fork/compare/v18.4.0-comdataFork...v18.5.0-comdataFork) (2026-11-29)
 
 
