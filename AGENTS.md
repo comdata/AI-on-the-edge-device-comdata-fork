@@ -6,7 +6,7 @@
 |---|---|
 | Host | `10.0.1.20` (mDNS `watermeter.local`), hostname `watermeter` |
 | Board | ESP32CAM (AI-on-the-Edge, ESP32, 8 MB PSRAM, SD 4 GB) |
-| Firmware | `fix/ota-stack-9604f7c` (seit 2026-12-18): Branch-Build von `feat/aiedge-adoption` plus 32-KB-Stack für den OTA-Task (`taskOTAUpdate`), nachdem der 16-KB-Stack beim Entpacken in `miniz` (11-KB-Inflater) überlief. Kein Release-Tag, Auto-Updater lässt ihn in Ruhe. |
+| Firmware | `v18.6.0-comdataFork` (seit 2026-12-18): Release von `main` mit `feat/aiedge-adoption`, dem 32-KB-OTA-Stack-Fix, den Upstream-Fixes und den Dependency-Updates. Vom Gerät selbst per `POST /ota/pull` (GitHub-Release als Quelle) installiert und geprüft; Auto-Updater vergleicht jetzt gegen Releases. |
 | WebUI | `http://10.0.1.20/` – responsive comdataFork-WebUI (`index.html` + Sidebar, `dashboard.html`, `edit_configuration.html`), plus lokale UI-Tweaks (Inline-Manifest, `aria-current`) |
 | Home Assistant | Wasserzähler hängt **nur** an der HA-API (REST, Push alle ~1 min), MQTT ist am Gerät aus und in HA vollständig entfernt (2026-11-15). |
 
@@ -410,6 +410,21 @@ its own markup for it:
   and the parameter tooltips (`docs/Configuration/Parameter/*.md`, compiled into
   `/tooltips.json` by `tools/webui/generate_param_tooltips.py`). Those are a
   separate, much larger batch.
+
+## Dependency versions (2026-12-18)
+
+Stand nach dem Update und dem Release v18.6.0-comdataFork:
+
+* `code/platformio.ini`: `platformio/espressif32 @ 9.0.0` (ESP-IDF 6.1.1, vorher 7.1.3/6.1.0)
+* `code/components/*/idf_component.yml`: esp-tflite-micro 1.4.4 (esp-nn 1.6.0), mqtt 1.2.0,
+  esp32-camera 2.2.0 (esp_jpeg 1.3.2), mdns 1.16.1, w5500 2.0.1, cjson 1.7.19~2
+  (`roboticsbrno/smartleds` bleibt der lokale Patch unter `managed_components_mod`, Stand v3.2.0)
+* `requirements.txt`: markdown 3.11.4, esp_idf_size 2.4.0
+* GitHub Actions: die Major-Tags (`checkout@v7`, `setup-python@v7`, `cache@v6`,
+  `upload-artifact@v7`, `download-artifact@v8`, `github-script@v9`,
+  `release-please-action@v5`) waren schon aktuell.
+* esp-tflite-micro 1.4.4 verschiebt `tensorflow/lite/schema/schema_generated.h` nach
+  `tensorflow/lite/micro/schema/schema_generated.h`; `tflite_ctrl/CTfLiteClass.h` folgt dem.
 
 ## Dependency updates (Dependabot)
 
