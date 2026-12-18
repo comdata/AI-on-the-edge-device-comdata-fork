@@ -370,14 +370,20 @@ Camera sits farther from the meter than the original setup (digits ~20 px wide
 at `zoomfactor` 1378), so the whole face including the four decimal dials only
 fits at 1378; higher zoom cuts the dials off.
 
-* `imagealignment.alignmentalgo = 3` (rotation only), `imagerotation = 10.7`
-  levels the digit row; markers are then unused.
+* `imagealignment.alignmentalgo = 3` (rotation only), `imagerotation = 8.5`
+  levels the digit row (since 2026-12-18, after the camera was twisted; before
+  that 10.7); markers are then unused.
+* Recalibration 2026-12-18: the image is shifted ~(+11, -2) px against the old
+  reference too. Digit ROIs: `(286,143,31×38)`, `(329,143,29×38)`,
+  `(370,146,31×38)`; analog ROIs 100×100 at `(467,222)`, `(416,345)`,
+  `(296,378)`, `(169,327)` in that order. `config/reference.jpg` was replaced
+  with the newly aligned image.
 * Digit model `dig-class100_0182_s2_q.tflite` (since 2026-11-15). With
   `dig-class11_2000_s2_q.tflite` the last digit `6` was read as `8` and the value
   jumped 446.5 → 448.6; rate check froze it there. `dig-class11_2000` is the
   alternative if class100 ever degrades.
 * Digit ROIs are tight boxes around the last three digits (see `/config`).
-* Analog ROIs are 86×86 boxes on the four small dials.
+* Analog ROIs are 100×100 boxes on the four small dials.
 * Marker files, if used, must be written to `/config/marker1.jpg` and
   `/config/marker2.jpg` (not `/img_tmp`).
 
