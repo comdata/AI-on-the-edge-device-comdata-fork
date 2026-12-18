@@ -29,6 +29,9 @@ you can turn any standard meter into a smart, connected device.
 - **User Experience** – Consistent UI, dynamic config reloads without reboot, improved error handling/logging
 - **WebUI** – English and German UI (starts in the browser's language), form login with independent sessions, light/dark theme
 - **Configuration** – Firmware-managed JSON-based config for better maintainability and resilience
+- **Diagnostics** – `/cycle_timing` (cycle cadence, stage times, missed slots, analog dial warnings) with a
+  WebUI page under *System → Cycle Timing*, `/ota_health` for the update state; `tools/device_check.py`,
+  `tools/cycle_trial.py` and `tools/fallback_check.py` check a deployment from a workstation
 - **Codebase** – Streamlined, mostly consistently styled, easier to maintain
 - **API Design** – Relevant APIs use JSON notation for seamless integration
 - **TLS Support** – Secure connection supported for MQTT, InfluxDB and Webhook

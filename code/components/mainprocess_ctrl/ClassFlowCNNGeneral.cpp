@@ -10,6 +10,9 @@
 #include "ClassLogFile.h"
 #include "ClassControlCamera.h"
 #include "CImageMod.h"
+#include "RoiVisibility.h"
+#include "DialConsistency.h"
+#include "CycleTelemetry.h"
 #include "helper.h"
 
 
@@ -145,6 +148,21 @@ bool ClassFlowCNNGeneral::doExtractRoi(const std::string time)
 
         for (const auto &roi : roiList) {
             CImageMod::crop(*flowImageData->imgProcess, roi->param->x, roi->param->y, roi->param->dx, roi->param->dy, *roi->imageRoi);
+
+            // Analog dials: report a crop without contrast (covered lens, fog, glare).
+            // Reporting only, the reading itself is not changed.
+            if (!sectionDigitPtr) {
+                const size_t pixelCount = (size_t)roi->imageRoi->getWidth() * roi->imageRoi->getHeight();
+                const RoiVisibility visibility = evaluateRoiVisibility(
+                    roi->imageRoi->getImgData(), pixelCount, roi->imageRoi->getChannels());
+                if (visibility.status != ROI_VISIBLE_OK) {
+                    LogFile.writeToFile(ESP_LOG_WARN, TAG,
+                                        "ROI " + roi->param->roiName + ": " + std::string(roiVisibilityName(visibility.status)) +
+                                            " (mean " + to_stringWithPrecision(visibility.mean, 1) + ", spread " +
+                                            to_stringWithPrecision(visibility.stdDev, 1) + ")");
+                    CycleTelemetry::getInstance().countVisibilityWarning();
+                }
+            }
 
             if (saveAllFiles) {
                 roi->imageRoi->saveJpgToFile(formatFileName("/sdcard/img_tmp/" + roi->param->roiName + "_org.jpg"));
@@ -380,6 +398,34 @@ bool ClassFlowCNNGeneral::doInvokeCnn(const std::string time)
                 else {
                     logImage(logPath, roiName, cnnType, logImageResult, time, roi->imageRoi, 100);
                 }
+            }
+        }
+
+        // Analog dial group: report a group that does not carry in decades.
+        // Reporting only, the reading is not changed (see DialConsistency.h).
+        if (sectionAnalogPtr != nullptr && sequence->analogRoi.size() >= 2) {
+            float dials[DIAL_CONSISTENCY_MAX_PAIRS] = {0};
+            size_t dialCount = 0;
+            std::string dialList;
+
+            for (const auto &roi : sequence->analogRoi) {
+                if (dialCount >= DIAL_CONSISTENCY_MAX_PAIRS) {
+                    break;
+                }
+                dials[dialCount++] = roi->CNNResult / 10.0f;
+                dialList += " " + roi->param->roiName + "=" + to_stringWithPrecision(roi->CNNResult / 10.0f, 1);
+            }
+
+            const DialConsistency consistency = evaluateDialConsistency(dials, dialCount);
+            if (!consistency.consistent) {
+                // Warn once per boot: a persistent deviation would otherwise fill the log
+                // once per cycle. The counter keeps every occurrence.
+                static bool dialMismatchLogged = false;
+                LogFile.writeToFile(dialMismatchLogged ? ESP_LOG_DEBUG : ESP_LOG_WARN, TAG,
+                                    "Analog dials disagree (worst residual " +
+                                        to_stringWithPrecision(consistency.worstResidual, 2) + " dial units):" + dialList);
+                dialMismatchLogged = true;
+                CycleTelemetry::getInstance().countDialMismatch();
             }
         }
     }

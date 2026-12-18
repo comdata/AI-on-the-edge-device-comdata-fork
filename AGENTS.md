@@ -6,7 +6,7 @@
 |---|---|
 | Host | `10.0.1.20` (mDNS `watermeter.local`), hostname `watermeter` |
 | Board | ESP32CAM (AI-on-the-Edge, ESP32, 8 MB PSRAM, SD 4 GB) |
-| Firmware | `develop-8112a91` (seit 2026-11-29): Branch-Build von `develop` mit CPU-DFS, Setup-Testablesen/Dialrichtung/Auto-Frame, OTA-Paketprüfung, HA-Update-Entität und Login-Redirect bei abgelaufener Sitzung. Kein Release-Tag, Auto-Updater lässt ihn in Ruhe. |
+| Firmware | `fix/ota-stack-9604f7c` (seit 2026-12-18): Branch-Build von `feat/aiedge-adoption` plus 32-KB-Stack für den OTA-Task (`taskOTAUpdate`), nachdem der 16-KB-Stack beim Entpacken in `miniz` (11-KB-Inflater) überlief. Kein Release-Tag, Auto-Updater lässt ihn in Ruhe. |
 | WebUI | `http://10.0.1.20/` – responsive comdataFork-WebUI (`index.html` + Sidebar, `dashboard.html`, `edit_configuration.html`), plus lokale UI-Tweaks (Inline-Manifest, `aria-current`) |
 | Home Assistant | Wasserzähler hängt **nur** an der HA-API (REST, Push alle ~1 min), MQTT ist am Gerät aus und in HA vollständig entfernt (2026-11-15). |
 
@@ -66,7 +66,15 @@ The same credentials are stored in the Home Assistant helper secrets
 `/cycle_start`, `/reboot`, `/set_fallbackvalue?sequence=main&value=-1`,
 `/img_tmp/raw.jpg` (fresh capture with flashlight), `/img_tmp/alg.jpg` (aligned
 image without overlays), `/img_tmp/alg_roi.jpg` (aligned with ROI overlays),
-`/fileserver/config/reference.jpg?` (reference image).
+`/fileserver/config/reference.jpg?` (reference image), `/cycle_timing` (cadence,
+stage times, missed slots; WebUI *System → Cycle Timing*), `/ota_health`
+(update state incl. reset reason and staged package), `/camera?task=stream`
+(MJPEG; `stream_flashlight` adds the light).
+
+Deploy checks: `tools/device_check.py` (versions, update state, cadence, page;
+exit 1 on mismatch) and `tools/cycle_trial.py` (cadence samples over a window).
+`tools/fallback_check.py` shows raw vs published value per sequence (exit 2 on an
+E92 fallback mismatch) and clears the fallback only with `--clear`.
 
 In v18 a `POST /config` is **not** applied to the running process for ROI/model
 changes. Either reboot (`/reboot`) or post the same full config to
@@ -206,6 +214,12 @@ Gotchas:
   `manifest_<board>.json` there fails only that board's job.
 
 ## Home Assistant (custom integration, polling, no MQTT)
+
+**The HA REST API is the primary communication path of this device.** Anything adopted
+from upstream or from the AIEdge fork (MQTT topics, Domoticz, webhook, InfluxDB,
+Prometheus, a companion app) is an additive consumer and never the source of truth:
+readings, status and commands keep flowing through `/process_data`, `/info` and the
+HA integration. Decided 2026-11-29, see `AIEDGE-UEBERNAHME.md`.
 
 One HA device "Wasserzähler" owns every entity; the source of truth is the small custom
 integration in this repo: `ha/custom_components/ai_on_the_edge/`. It polls
@@ -356,14 +370,20 @@ Camera sits farther from the meter than the original setup (digits ~20 px wide
 at `zoomfactor` 1378), so the whole face including the four decimal dials only
 fits at 1378; higher zoom cuts the dials off.
 
-* `imagealignment.alignmentalgo = 3` (rotation only), `imagerotation = 10.7`
-  levels the digit row; markers are then unused.
+* `imagealignment.alignmentalgo = 3` (rotation only), `imagerotation = 8.5`
+  levels the digit row (since 2026-12-18, after the camera was twisted; before
+  that 10.7); markers are then unused.
+* Recalibration 2026-12-18: the image is shifted ~(+11, -2) px against the old
+  reference too. Digit ROIs: `(286,143,31×38)`, `(329,143,29×38)`,
+  `(370,146,31×38)`; analog ROIs 100×100 at `(467,222)`, `(416,345)`,
+  `(296,378)`, `(169,327)` in that order. `config/reference.jpg` was replaced
+  with the newly aligned image.
 * Digit model `dig-class100_0182_s2_q.tflite` (since 2026-11-15). With
   `dig-class11_2000_s2_q.tflite` the last digit `6` was read as `8` and the value
   jumped 446.5 → 448.6; rate check froze it there. `dig-class11_2000` is the
   alternative if class100 ever degrades.
 * Digit ROIs are tight boxes around the last three digits (see `/config`).
-* Analog ROIs are 86×86 boxes on the four small dials.
+* Analog ROIs are 100×100 boxes on the four small dials.
 * Marker files, if used, must be written to `/config/marker1.jpg` and
   `/config/marker2.jpg` (not `/img_tmp`).
 

@@ -6,6 +6,7 @@
 
 #include <esp_log.h>
 #include <esp_wifi.h>
+#include <esp_vfs_fat.h>
 #include "esp_heap_caps.h"
 #include <esp_private/esp_clk.h>
 #include <cJSON.h>
@@ -759,4 +760,117 @@ void registerWebserverUri(httpd_handle_t server, const char *basePath)
     camuri.handler = HTTP_AUTH(handler_main);
     camuri.user_ctx = httpServerData; // Pass server data as context
     httpd_register_uri_handler(server, &camuri);
+}
+
+
+// --------------------------------------------------------------------------------
+// Firmware-resident recovery page (/recovery)
+// Needs no SD card: it reports the build, the last reset, uptime, heap and the card
+// state, so a device with an unusable card can still say what is wrong.
+// --------------------------------------------------------------------------------
+
+
+
+
+static const char *resetReasonText(esp_reset_reason_t reason)
+{
+    switch (reason) {
+        case ESP_RST_POWERON:
+            return "power on";
+        case ESP_RST_SW:
+            return "software restart";
+        case ESP_RST_PANIC:
+            return "panic";
+        case ESP_RST_INT_WDT:
+            return "interrupt watchdog";
+        case ESP_RST_TASK_WDT:
+            return "task watchdog";
+        case ESP_RST_WDT:
+            return "watchdog";
+        case ESP_RST_BROWNOUT:
+            return "brownout";
+        case ESP_RST_DEEPSLEEP:
+            return "deepsleep";
+        case ESP_RST_EXT:
+            return "external reset";
+        default:
+            return "unknown";
+    }
+}
+
+
+static std::string buildPage()
+{
+    uint64_t totalBytes = 0;
+    uint64_t freeBytes = 0;
+    const bool cardMounted = esp_vfs_fat_info("/sdcard", &totalBytes, &freeBytes) == ESP_OK;
+
+    char cardLine[160];
+    if (cardMounted) {
+        snprintf(cardLine, sizeof(cardLine), "mounted, %llu MB free of %llu MB",
+                 (unsigned long long)(freeBytes / (1024 * 1024)), (unsigned long long)(totalBytes / (1024 * 1024)));
+    }
+    else {
+        snprintf(cardLine, sizeof(cardLine), "NOT available");
+    }
+
+    std::string page;
+    page.reserve(4096);
+    page +=
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<title>Device recovery</title><style>"
+        "body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:24px;"
+        "background:#f4f6f9;color:#1b2430}"
+        "h1{font-size:1.4rem;margin:0 0 16px}"
+        ".box{background:#fff;border:1px solid #dfe4ea;border-radius:10px;padding:16px;margin-bottom:16px;max-width:720px}"
+        "table{width:100%;border-collapse:collapse}td{padding:6px 0;vertical-align:top}"
+        "td.k{color:#5b6573;width:42%}code{background:#eef1f5;border-radius:4px;padding:0 4px}"
+        "a.button{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:8px;background:#2563eb;"
+        "color:#fff;text-decoration:none}"
+        "</style></head><body><h1>Device recovery</h1>"
+        "<div class=\"box\"><table>"
+        "<tr><td class=\"k\">Firmware</td><td>";
+    page += getFwVersion();
+    page += "</td></tr><tr><td class=\"k\">WebUI on SD card</td><td>";
+    page += getWebUiVersion();
+    page += "</td></tr><tr><td class=\"k\">SD card</td><td>";
+    page += cardLine;
+    page += "</td></tr><tr><td class=\"k\">Last start</td><td>";
+    page += resetReasonText(esp_reset_reason());
+    page += "</td></tr><tr><td class=\"k\">Uptime</td><td>";
+    page += std::to_string((long)getUptime());
+    page += " s</td></tr><tr><td class=\"k\">Free heap</td><td>";
+    page += std::to_string((unsigned long)esp_get_free_heap_size());
+    page += " byte</td></tr></table></div>"
+            "<div class=\"box\"><strong>If this page is the only one you can reach:</strong>"
+            "<ul><li>power the device off and check that the SD card is seated</li>"
+            "<li>use a FAT32 formatted card; a card with an unsupported filesystem is not mounted</li>"
+            "<li>the red status LED blinks a code for card and filesystem errors</li>"
+            "<li>a restart reinitializes the card interface</li></ul>"
+            "<a class=\"button\" href=\"/reboot\">Restart device</a></div>"
+            "</body></html>";
+    return page;
+}
+
+
+esp_err_t handler_recovery(httpd_req_t *req)
+{
+    LogFile.writeToFile(ESP_LOG_INFO, TAG, "Recovery page requested");
+
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_type(req, "text/html");
+    const std::string page = buildPage();
+    return httpd_resp_send(req, page.c_str(), page.length());
+}
+
+
+void registerRecoveryUri(httpd_handle_t server)
+{
+    httpd_uri_t uri = {};
+    uri.method = HTTP_GET;
+    uri.uri = "/recovery";
+    uri.handler = HTTP_AUTH(handler_recovery);
+    uri.user_ctx = NULL;
+    httpd_register_uri_handler(server, &uri);
 }

@@ -20,6 +20,18 @@ static const char *TAG = "CAMCTRL";
 
 ClassControlCamera cameraCtrl;
 
+// How long an HTTP camera request waits for a running recognition capture before it
+// gives up with 503 + Retry-After instead of blocking the web server for a whole cycle.
+static const uint32_t CAMERA_HTTP_BUSY_TIMEOUT_MS = 500;
+
+static void sendCameraBusy(httpd_req_t *_req)
+{
+    httpd_resp_set_status(_req, "503 Service Unavailable");
+    httpd_resp_set_hdr(_req, "Retry-After", "5");
+    httpd_resp_set_type(_req, "text/plain");
+    httpd_resp_sendstr(_req, "E91: Camera busy, retry later");
+}
+
 /* Camera live stream */
 #define PART_BOUNDARY "123456789000000000000987654321"
 static const char *_STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
@@ -560,6 +572,12 @@ bool ClassControlCamera::getCameraInitSuccessful()
 }
 
 
+int64_t ClassControlCamera::getLastCaptureUs(void)
+{
+    return lastCaptureUs;
+}
+
+
 camera_model_t ClassControlCamera::getCamModel()
 {
     sensor_t *s = esp_camera_sensor_get();
@@ -638,6 +656,7 @@ esp_err_t ClassControlCamera::captureToBasisImage(CImage *_image)
         }
 
         // Capture image
+        int64_t captureRequestUs = esp_timer_get_time();
         camera_fb_t *fb = esp_camera_fb_get();
         esp_camera_fb_return(fb);
         fb = esp_camera_fb_get();
@@ -677,6 +696,7 @@ esp_err_t ClassControlCamera::captureToBasisImage(CImage *_image)
 
         esp_camera_fb_return(fb);
 
+        lastCaptureUs = captureRequestUs;
         xSemaphoreGive(camMutex);
     }
 
@@ -693,7 +713,12 @@ esp_err_t ClassControlCamera::captureToFile(std::string _file, CfgData::SectionT
 
     esp_err_t retVal = ESP_OK;
 
-    if (xSemaphoreTake(camMutex, portMAX_DELAY) == pdTRUE) {
+    if (xSemaphoreTake(camMutex, pdMS_TO_TICKS(CAMERA_HTTP_BUSY_TIMEOUT_MS)) != pdTRUE) {
+        LogFile.writeToFile(ESP_LOG_WARN, TAG, "captureToFile: Camera busy");
+        return ESP_ERR_TIMEOUT;
+    }
+
+    { // held until the image is written
         // Load temporary config
         if (_paramCameraTemp != NULL) {
             setCameraParameter(_paramCameraTemp);
@@ -812,7 +837,12 @@ esp_err_t ClassControlCamera::captureToHTTP(httpd_req_t *_req, CfgData::SectionT
     size_t fbLen = 0;
     int64_t frStart = esp_timer_get_time();
 
-    if (xSemaphoreTake(camMutex, portMAX_DELAY) == pdTRUE) {
+    if (xSemaphoreTake(camMutex, pdMS_TO_TICKS(CAMERA_HTTP_BUSY_TIMEOUT_MS)) != pdTRUE) {
+        sendCameraBusy(_req);
+        return ESP_ERR_TIMEOUT;
+    }
+
+    { // held until the image is sent
         // Load temporary config
         if (_paramCameraTemp != NULL) {
             setCameraParameter(_paramCameraTemp);
@@ -899,6 +929,15 @@ esp_err_t ClassControlCamera::captureToStream(httpd_req_t *_req, bool _flashligh
     camera_fb_t *fb = NULL;
 
     LogFile.writeToFile(ESP_LOG_INFO, TAG, "Live stream started");
+
+    // Refuse early rather than after the first chunk: once streaming, a 503 status
+    // is no longer possible.
+    if (xSemaphoreTake(camMutex, pdMS_TO_TICKS(CAMERA_HTTP_BUSY_TIMEOUT_MS)) != pdTRUE) {
+        LogFile.writeToFile(ESP_LOG_WARN, TAG, "captureToStream: Camera busy");
+        sendCameraBusy(_req);
+        return ESP_ERR_TIMEOUT;
+    }
+    xSemaphoreGive(camMutex);
 
     httpd_resp_set_type(_req, _STREAM_CONTENT_TYPE);
     httpd_resp_send_chunk(_req, _STREAM_BOUNDARY, strlen(_STREAM_BOUNDARY));

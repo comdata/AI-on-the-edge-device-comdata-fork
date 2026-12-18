@@ -82,6 +82,10 @@ void ClassLogFile::writeToData(std::string _timestamp, std::string _name, std::s
     fputs(_analog.c_str(), pFile);
     fputs("\n", pFile);
 
+    // fclose flushes, but an explicit sync keeps a power loss from leaving a
+    // half-written row that the history readers would trip over.
+    fflush(pFile);
+    fsync(fileno(pFile));
     fclose(pFile);
 }
 
