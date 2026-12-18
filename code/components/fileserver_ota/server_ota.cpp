@@ -19,6 +19,7 @@
 #include <esp_app_format.h>
 #include <esp_http_client.h>
 #include <esp_crt_bundle.h>
+#include <esp_vfs_fat.h>
 #include <cJSON.h>
 #include "miniz.h"
 
@@ -35,6 +36,7 @@
 #include "ClassControlCamera.h"
 #include "network_main.h"
 #include "ClassLogFile.h"
+#include "CycleTelemetry.h"
 #include "helper.h"
 #include "system.h"
 #include "statusled.h"
@@ -177,6 +179,19 @@ static bool validateStagedPackage(void)
     if (!fileExists(FILE_OTA_STAGED_FW) || !fileExists(htmlIndex) || !fileExists(htmlVersionFile)) {
         LogFile.writeToFile(ESP_LOG_ERROR, TAG, "Staged package incomplete: firmware.bin or WebUI files missing");
         return false;
+    }
+
+    // The WebUI needs its stylesheet and the shared script. Without them a truncated
+    // extraction still "has" an index.html, but the result is an unusable interface.
+    const char *requiredWebUiFiles[] = {"global.js", "style.css", "firework.js"};
+    for (const char *requiredFile : requiredWebUiFiles) {
+        const std::string path = std::string(DIR_OTA_STAGED_HTML) + "/" + requiredFile;
+        struct stat fileStat;
+        if (!fileExists(path) || stat(path.c_str(), &fileStat) != 0 || fileStat.st_size == 0) {
+            LogFile.writeToFile(ESP_LOG_ERROR, TAG,
+                                "Staged package incomplete: WebUI file missing or empty: " + std::string(requiredFile));
+            return false;
+        }
     }
 
     const std::string firmwareVersion = readStagedFirmwareVersion();
@@ -648,7 +663,8 @@ void checkOtaUpdate()
     }
     LogFile.writeToFile(ESP_LOG_INFO, TAG, "Preparing OTA process | Type: " + fileType);
 
-    BaseType_t taskCreated = xTaskCreate(&taskOtaUpdate, "taskOTAUpdate", 16384, NULL, tskIDLE_PRIORITY + 5, NULL);
+    // miniz keeps an ~11 KB tinfl_decompressor on the stack while extracting; 16 KB overflowed during boot
+    BaseType_t taskCreated = xTaskCreate(&taskOtaUpdate, "taskOTAUpdate", 32768, NULL, tskIDLE_PRIORITY + 5, NULL);
     if (taskCreated != pdPASS) {
         LogFile.writeToFile(ESP_LOG_ERROR, TAG, "Failed to create taskOTAUpdate task. Aborting...");
         deleteAllFilesInDirectory(DIR_OTA_STAGED, true);
@@ -842,6 +858,37 @@ static bool otaHttpOpenPackage(esp_http_client_handle_t httpClient, int &httpSta
 }
 
 
+// Refuses an update when the card cannot hold the package plus its extracted
+// contents. The required bytes are a conservative estimate, not a measurement.
+static bool otaCheckFreeSpace(int64_t packageBytes, std::string *error = nullptr)
+{
+    uint64_t totalBytes = 0;
+    uint64_t freeBytes = 0;
+    if (esp_vfs_fat_info("/sdcard", &totalBytes, &freeBytes) != ESP_OK) {
+        LogFile.writeToFile(ESP_LOG_WARN, TAG, "OTA download: SD card space check unavailable");
+        return true; // an unavailable check must not block the update
+    }
+
+    int64_t requiredBytes = packageBytes * 2 + 1024 * 1024;
+    if ((int64_t)freeBytes < requiredBytes) {
+        const std::string message = "insufficient SD space (" + std::to_string(freeBytes / 1024) + " KB free, " +
+                                    std::to_string(requiredBytes / 1024) + " KB required)";
+        if (error != nullptr) {
+            *error = message;
+        }
+        else {
+            otaPullError = message;
+        }
+        LogFile.writeToFile(ESP_LOG_ERROR, TAG, "OTA: " + message);
+        return false;
+    }
+
+    LogFile.writeToFile(ESP_LOG_DEBUG, TAG, "OTA download: SD space check passed (" + std::to_string(freeBytes / 1024) +
+                                                 " KB free, " + std::to_string(requiredBytes / 1024) + " KB required)");
+    return true;
+}
+
+
 // Streams the release package into the OTA staging directory
 static bool otaDownloadPackage(const std::string &url)
 {
@@ -888,6 +935,9 @@ static bool otaDownloadPackage(const std::string &url)
         else if (contentLength <= 0 || contentLength > MAX_FILE_SIZE) {
             LogFile.writeToFile(ESP_LOG_ERROR, TAG, "OTA download: Invalid package size");
             otaPullError = "invalid package size";
+        }
+        else if (!otaCheckFreeSpace(contentLength)) {
+            // nothing written yet: refuse instead of failing half-way with a full card
         }
         else {
             file = fopen(FILE_OTA_STAGED_PACKAGE, "wb");
@@ -961,6 +1011,14 @@ static void taskOtaPull(void *pvParameter)
             return;
         }
         LogFile.writeToFile(ESP_LOG_INFO, TAG, "OTA pull: Resolved latest release " + tag);
+
+        // Refuse before the download starts when the known asset cannot fit.
+        if (assetSize > 0 && !otaCheckFreeSpace((int64_t)assetSize)) {
+            setOtaPullStatus("failed: " + otaPullError);
+            otaPullActive = false;
+            vTaskDelete(NULL);
+            return;
+        }
     }
 
     if (!otaDownloadPackage(url)) {
@@ -1103,6 +1161,16 @@ esp_err_t handler_ota(httpd_req_t *req)
         return ESP_FAIL;
     }
 
+    // Refuse before the first byte is written: a package that does not fit would fail
+    // half-way and leave the staging folder behind.
+    std::string spaceError;
+    if (!otaCheckFreeSpace(req->content_len, &spaceError)) {
+        httpd_resp_set_status(req, "507 Insufficient Storage");
+        httpd_resp_set_type(req, "text/plain");
+        httpd_resp_sendstr(req, spaceError.c_str());
+        return ESP_FAIL;
+    }
+
     makeDir(DIR_OTA_STAGED);
     deleteAllFilesInDirectory(DIR_OTA_STAGED, true);
 
@@ -1239,6 +1307,129 @@ esp_err_t handler_reboot(httpd_req_t *req)
 }
 
 
+// /ota_health: read-only view of the update state. Answers what runs, how the last
+// boot ended, whether a staged package still waits and whether the running image is
+// already marked valid. It changes nothing and never triggers an update.
+static const char *resetReasonName(esp_reset_reason_t reason)
+{
+    switch (reason) {
+        case ESP_RST_POWERON:
+            return "power_on";
+        case ESP_RST_EXT:
+            return "external";
+        case ESP_RST_SW:
+            return "software";
+        case ESP_RST_PANIC:
+            return "panic";
+        case ESP_RST_INT_WDT:
+            return "interrupt_watchdog";
+        case ESP_RST_TASK_WDT:
+            return "task_watchdog";
+        case ESP_RST_WDT:
+            return "watchdog";
+        case ESP_RST_DEEPSLEEP:
+            return "deepsleep";
+        case ESP_RST_BROWNOUT:
+            return "brownout";
+        case ESP_RST_SDIO:
+            return "sdio";
+        default:
+            return "unknown";
+    }
+}
+
+
+static const char *otaImageStateName(esp_ota_img_states_t state)
+{
+    switch (state) {
+        case ESP_OTA_IMG_NEW:
+            return "new";
+        case ESP_OTA_IMG_PENDING_VERIFY:
+            return "pending_verify";
+        case ESP_OTA_IMG_VALID:
+            return "valid";
+        case ESP_OTA_IMG_INVALID:
+            return "invalid";
+        case ESP_OTA_IMG_ABORTED:
+            return "aborted";
+        default:
+            return "undefined";
+    }
+}
+
+
+esp_err_t handler_ota_health(httpd_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    cJSON_AddStringToObject(root, "firmware_version", getFwVersion().c_str());
+
+    // A failed asset install leaves a new firmware with the old WebUI; that mismatch is
+    // the reason this pair is reported and compared here.
+    const std::string webUiVersion = getWebUiVersion();
+    cJSON_AddStringToObject(root, "html_version", webUiVersion.c_str());
+    cJSON_AddBoolToObject(root, "version_match", webUiVersion == getFwVersion());
+
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    cJSON_AddStringToObject(root, "running_partition", running ? running->label : "unknown");
+
+    esp_ota_img_states_t imageState = ESP_OTA_IMG_UNDEFINED;
+    if (running && esp_ota_get_state_partition(running, &imageState) == ESP_OK) {
+        cJSON_AddStringToObject(root, "image_state", otaImageStateName(imageState));
+    }
+    else {
+        cJSON_AddStringToObject(root, "image_state", "unknown");
+    }
+
+    const esp_reset_reason_t resetReason = esp_reset_reason();
+    cJSON_AddStringToObject(root, "reset_reason", resetReasonName(resetReason));
+    cJSON_AddNumberToObject(root, "uptime_s", (double)getUptime());
+    cJSON_AddNumberToObject(root, "free_heap", (double)esp_get_free_heap_size());
+
+    // Health gate after an update: the new firmware has to run a full cycle, keep its
+    // assets and start without a crash reason. It is a report, not a rollback decision.
+    const CycleTelemetrySnapshot telemetry = CycleTelemetry::getInstance().snapshot();
+    const bool crashReset = resetReason == ESP_RST_PANIC || resetReason == ESP_RST_INT_WDT ||
+                            resetReason == ESP_RST_TASK_WDT || resetReason == ESP_RST_WDT || resetReason == ESP_RST_BROWNOUT;
+    const bool versionOk = webUiVersion == getFwVersion();
+    cJSON_AddNumberToObject(root, "cycles_completed", (double)telemetry.completed);
+    cJSON_AddBoolToObject(root, "update_healthy", versionOk && telemetry.completed > 0 && !crashReset);
+
+    const bool staged = fileExists(FILE_OTA_STAGED_PACKAGE);
+    cJSON_AddBoolToObject(root, "staged_package", staged);
+    if (staged) {
+        struct stat fileStat;
+        if (stat(FILE_OTA_STAGED_PACKAGE, &fileStat) == 0) {
+            cJSON_AddNumberToObject(root, "staged_package_size", (double)fileStat.st_size);
+        }
+
+        // Only read when a package waits: a missing file would log an error per request.
+        std::string stagedHtmlVersion;
+        const std::string stagedVersionFile = std::string(DIR_OTA_STAGED_HTML) + "/version.txt";
+        if (fileExists(stagedVersionFile) && readFileToString(stagedVersionFile, stagedHtmlVersion)) {
+            cJSON_AddStringToObject(root, "staged_html_version", stagedHtmlVersion.c_str());
+        }
+    }
+
+    char *out = cJSON_PrintUnformatted(root);
+    if (out == NULL) {
+        cJSON_Delete(root);
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, out);
+    cJSON_free(out);
+    cJSON_Delete(root);
+    return ESP_OK;
+}
+
+
 void registerOtaRebootUri(httpd_handle_t server)
 {
     ESP_LOGI(TAG, "Registering URI handlers");
@@ -1259,6 +1450,12 @@ void registerOtaRebootUri(httpd_handle_t server)
     camuri.method = HTTP_POST;
     camuri.uri = "/ota/*";
     camuri.handler = HTTP_AUTH_BASIC(handler_ota);
+    camuri.user_ctx = httpServerData;
+    httpd_register_uri_handler(server, &camuri);
+
+    camuri.method = HTTP_GET;
+    camuri.uri = "/ota_health";
+    camuri.handler = HTTP_AUTH_BASIC(handler_ota_health);
     camuri.user_ctx = httpServerData;
     httpd_register_uri_handler(server, &camuri);
 

@@ -2,6 +2,9 @@
 
 #include <string>
 
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
 #include <nvs_flash.h>
 #include <esp_psram.h>
 #include <esp_vfs_fat.h>
@@ -299,6 +302,7 @@ extern "C" void app_main(void)
     registerConfigFileUri(server);
     registerWlanUri(server);
     registerCameraUri(server);
+    registerRecoveryUri(server); // before the wildcard routes, which would swallow it
     registerMainFlowTaskUri(server);
     registerFileserverUri(server, "/sdcard");
     registerOtaRebootUri(server);
@@ -411,9 +415,28 @@ esp_err_t initSDCard()
     // Note: esp_vfs_fat_sdmmc_mount is an all-in-one convenience function.
     // Please check its source code and implement error recovery when developing
     // production applications.
-    ret = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
+    // A card that is not ready a few hundred milliseconds after power-up fails the
+    // first mount although it works afterwards; retry a bounded number of times.
+    constexpr int sdMountAttempts = 3;
+    for (int attempt = 1; attempt <= sdMountAttempts; attempt++) {
+        ret = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
+        if (ret == ESP_OK) {
+            break;
+        }
 
-    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "SD card mount attempt %d of %d failed (0x%x)", attempt, sdMountAttempts, ret);
+        if (attempt < sdMountAttempts) {
+            sdmmc_host_deinit(); // release the host before the next attempt
+            vTaskDelay(pdMS_TO_TICKS(500));
+        }
+    }
+
+    // Still no card: keep trying instead of stopping the firmware. A loose or slow card
+    // often mounts a few seconds later; after two minutes without success a restart
+    // resets the SDMMC peripheral. Without a card the device has nothing else to do.
+    constexpr int sdRetryDelayMs = 10000;
+    constexpr int sdRetriesBeforeRestart = 12;
+    for (int retry = 1; ret != ESP_OK; retry++) {
         initStatusLed(); // Init status LED if required. Ensure it is not init twice
 
         if (ret == ESP_FAIL) {
@@ -428,8 +451,21 @@ esp_err_t initSDCard()
             ESP_LOGE(TAG, "SD card init failed. Check error code or try another card");
             setStatusLed(SDCARD_NVS_INIT, 3, true);
         }
-        return ret;
+
+        if (retry >= sdRetriesBeforeRestart) {
+            ESP_LOGE(TAG, "SD card still unavailable after %d retries, restarting", retry);
+            vTaskDelay(pdMS_TO_TICKS(1000));
+            esp_restart();
+        }
+
+        ESP_LOGW(TAG, "SD card retry %d in %d ms", retry, sdRetryDelayMs);
+        vTaskDelay(pdMS_TO_TICKS(sdRetryDelayMs));
+
+        sdmmc_host_deinit();
+        ret = esp_vfs_fat_sdmmc_mount("/sdcard", &host, &slot_config, &mount_config, &card);
     }
+
+    ESP_LOGI(TAG, "SD card mounted after retry");
 
     saveSDCardInfo(card);
     return ret;
