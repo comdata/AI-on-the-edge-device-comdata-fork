@@ -30,3 +30,10 @@ measured values on the device.
 ```sh
 CXX=/path/to/c++ python3 -m unittest discover -s code/test/host -p 'test_*.py' -v
 ```
+
+The Number Sequences ROI spacing regression can be run with Node.js from the
+repository root:
+
+```sh
+node code/test/host/test_roi_spacing.js
+```
